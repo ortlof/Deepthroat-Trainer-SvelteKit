@@ -72,6 +72,8 @@ public:
 
     static StateUpdateResult update(JsonObject &root, SecuritySettings &settings, const String& originID)
     {
+        const std::list<User> previousUsers = settings.users;
+
         // secret
         settings.jwtSecret = root["jwt_secret"] | SettingValue::format(FACTORY_JWT_SECRET);
 
@@ -88,6 +90,21 @@ public:
         {
             settings.users.push_back(User(FACTORY_ADMIN_USERNAME, FACTORY_ADMIN_PASSWORD, true));
             settings.users.push_back(User(FACTORY_GUEST_USERNAME, FACTORY_GUEST_PASSWORD, false));
+        }
+
+        bool usersChanged = previousUsers.size() != settings.users.size();
+        auto oldIt = previousUsers.cbegin();
+        auto newIt = settings.users.cbegin();
+        for (; !usersChanged && oldIt != previousUsers.cend(); ++oldIt, ++newIt)
+        {
+            usersChanged = oldIt->username != newIt->username ||
+                           oldIt->password != newIt->password ||
+                           oldIt->admin != newIt->admin;
+        }
+        // A password or account change must invalidate every token issued before it.
+        if (usersChanged && !previousUsers.empty())
+        {
+            settings.jwtSecret = SettingValue::format(FACTORY_JWT_SECRET);
         }
         return StateUpdateResult::CHANGED;
     }

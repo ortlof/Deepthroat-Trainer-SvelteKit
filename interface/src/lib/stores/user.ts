@@ -22,10 +22,18 @@ let empty = {
 function createStore() {
 	const { subscribe, set } = writable(empty);
 
-	// retrieve store from sessionStorage / localStorage if available
-	const userdata = localStorage.getItem('user');
-	if (userdata) {
-		set(JSON.parse(userdata));
+	// restore a saved login from localStorage if it is valid JSON
+	try {
+		const userdata = localStorage.getItem('user');
+		if (userdata) {
+			set(JSON.parse(userdata));
+		}
+	} catch {
+		try {
+			localStorage.removeItem('user');
+		} catch {
+			/* storage unavailable */
+		}
 	}
 
 	return {
@@ -42,7 +50,6 @@ function createStore() {
 			localStorage.setItem('user', JSON.stringify(userdata));
 		},
 		invalidate: () => {
-			console.log('Log out user');
 			set(empty);
 			// remove localStorage "user"
 			localStorage.removeItem('user');

@@ -57,8 +57,8 @@
 typedef struct
 {
     String ssid;
-    uint8_t bssid[6];
-    int32_t channel;
+    uint8_t bssid[6] = {0};
+    int32_t channel = 0;
     String password;
     bool staticIPConfig;
     IPAddress localIP;

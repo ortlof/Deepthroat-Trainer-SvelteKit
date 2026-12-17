@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { openModal } from '$lib/components/openModal';
 	import { user } from '$lib/stores/user';
 	import { page } from '$app/state';
 	import { modals } from 'svelte-modals';
-	import type { ModalComponent } from 'svelte-modals';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -68,7 +68,7 @@
 			}
 		}
 		if (url === '') {
-			modals.open(InfoDialog as unknown as ModalComponent<any>, {
+			openModal(InfoDialog, {
 				title: 'No matching firmware found',
 				message:
 					'No matching firmware was found for the current device. Upload the firmware manually or build from sources.',
@@ -77,7 +77,7 @@
 			});
 			return;
 		}
-		modals.open(ConfirmDialog as unknown as ModalComponent<any>, {
+		openModal(ConfirmDialog, {
 			title: 'Confirm flashing new firmware to the device',
 			message: 'Are you sure you want to overwrite the existing firmware with a new one?',
 			labels: {
@@ -88,7 +88,7 @@
 				// Reset OTA status before starting new download
 				telemetry.setOTAStatus({ status: 'none', progress: 0, error: '' });
 				postGithubDownload(url);
-				modals.open(FirmwareUpdateDialog as unknown as ModalComponent<any>, {
+				openModal(FirmwareUpdateDialog, {
 					title: 'Downloading Firmware'
 				});
 			}

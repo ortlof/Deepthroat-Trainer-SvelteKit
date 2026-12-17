@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { openModal } from '$lib/components/openModal';
 	import type { PageData } from './$types';
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { modals } from 'svelte-modals';
 	import { slide } from 'svelte/transition';
@@ -40,7 +40,7 @@
 		users: userSetting[];
 	};
 
-	let securitySettings: SecuritySettings = $state();
+	let securitySettings = $state<SecuritySettings>();
 
 	async function getSecuritySettings() {
 		try {
@@ -103,44 +103,50 @@
 	}
 
 	function confirmDelete(index: number) {
-		modals.open(ConfirmDialog, {
+		const settings = securitySettings;
+		if (!settings) return;
+		openModal(ConfirmDialog, {
 			title: 'Confirm Delete User',
 			message:
 				'Are you sure you want to delete the user "' +
-				securitySettings.users[index].username +
+				settings.users[index].username +
 				'"?',
 			labels: {
 				cancel: { label: 'Abort', icon: Cancel },
 				confirm: { label: 'Yes', icon: Check }
 			},
 			onConfirm: () => {
-				securitySettings.users.splice(index, 1);
+				settings.users.splice(index, 1);
 				securitySettings = securitySettings;
 				modals.close();
-				postSecuritySettings(securitySettings);
+				postSecuritySettings(settings);
 			}
 		});
 	}
 
 	function handleEdit(index: number) {
-		modals.open(EditUser, {
+		const settings = securitySettings;
+		if (!settings) return;
+		openModal(EditUser, {
 			title: 'Edit User',
-			user: { ...securitySettings.users[index] }, // Shallow Copy
+			user: { ...settings.users[index] }, // Shallow Copy
 			onSaveUser: (editedUser: userSetting) => {
-				securitySettings.users[index] = editedUser;
+				settings.users[index] = editedUser;
 				modals.close();
-				postSecuritySettings(securitySettings);
+				postSecuritySettings(settings);
 			}
 		});
 	}
 
 	function handleNewUser() {
-		modals.open(EditUser, {
+		const settings = securitySettings;
+		if (!settings) return;
+		openModal(EditUser, {
 			title: 'Add User',
 			onSaveUser: (newUser: userSetting) => {
-				securitySettings.users = [...securitySettings.users, newUser];
+				settings.users = [...settings.users, newUser];
 				modals.close();
-				postSecuritySettings(securitySettings);
+				postSecuritySettings(settings);
 			}
 		});
 		//
@@ -161,7 +167,8 @@
 			{/snippet}
 			{#await getSecuritySettings()}
 				<Spinner />
-			{:then nothing}
+			{:then}
+{#if securitySettings}
 				<div class="relative w-full overflow-visible">
 					<button
 						class="btn btn-primary text-primary-content btn-md absolute -top-14 right-0"
@@ -223,11 +230,12 @@
 				<label class="label" for="secret">JWT Secret</label>
 				<InputPassword bind:value={securitySettings.jwt_secret} id="secret" />
 				<div class="mt-6 flex justify-end">
-					<button class="btn btn-primary" onclick={() => postSecuritySettings(securitySettings)}
+					<button class="btn btn-primary" onclick={() => securitySettings && postSecuritySettings(securitySettings)}
 						>Apply Settings</button
 					>
 				</div>
-			{/await}
+			{/if}
+{/await}
 		</SettingsCard>
 	</div>
 {:else}

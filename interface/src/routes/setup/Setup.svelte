@@ -1,20 +1,22 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
-	import { user } from '$lib/stores/user';
-	import { notifications } from '$lib/components/toasts/notifications';
+	import {
+		trainer,
+		type TrainerCommand,
+		type TrainerSettings
+	} from '$lib/trainer/client.svelte';
 	import SettingsCard from '$lib/components/SettingsCard.svelte';
-	import Sliders from '~icons/tabler/adjustments-horizontal';
 	import Ruler from '~icons/tabler/ruler-measure';
 	import Sparkles from '~icons/tabler/sparkles';
 	import Palette from '~icons/tabler/palette';
+	import { ShockMonitor } from '$lib/shock.svelte';
 	import Bolt from '~icons/tabler/bolt';
 
 	/* The panel's palette. The fallbacks are the same values the firmware ships with, so the page
 	 * shows the colours actually in use even before anything has been chosen. */
 	const colourFields = [
 		{ key: 'colour_bg', label: 'Background', fallback: '#000000' },
-		{ key: 'colour_track', label: 'Ring track', fallback: '#202020' },
+		{ key: 'colour_track', label: 'Ring track', fallback: '#383838' },
 		{ key: 'colour_accent', label: 'Ring value', fallback: '#00ffff' },
 		{ key: 'colour_zone', label: 'In the band', fallback: '#00ff00' },
 		{ key: 'colour_done', label: 'Hold complete', fallback: '#ffffff' },
@@ -23,7 +25,7 @@
 		{ key: 'colour_text', label: 'Text', fallback: '#ffffff' },
 		{ key: 'colour_dim', label: 'Dim text', fallback: '#9c9d9c' },
 		{ key: 'colour_warn', label: 'Warning', fallback: '#ff0000' }
-	];
+	] as const;
 
 	function resetColours() {
 		const patch: Record<string, string> = {};
@@ -33,217 +35,42 @@
 		saveSettings(patch as Partial<TrainerSettings>);
 	}
 
-	interface TrainerSettings {
-		reference_mm: number;
-		max_depth_mm: number;
-		calibration_mm: number;
-		level1_mm: number;
-		level2_mm: number;
-		level3_mm: number;
-		level4_mm: number;
-		level5_mm: number;
-		level1_max_mm: number;
-		level2_max_mm: number;
-		level3_max_mm: number;
-		level4_max_mm: number;
-		level5_max_mm: number;
-		hold_seconds: number;
-		auto_advance: boolean;
-		play_mode: number;
-		reps_target: number;
-		praise: string;
-		filter_tau_s: number;
-		session_stop_s: number;
-		units: number;
-		display_brightness: number;
-		dim_brightness: number;
-		display_timeout_s: number;
-		panel_centre_x: number;
-		panel_centre_y: number;
+	const settings = trainer.settings;
+	const trainerState = trainer.state;
+
+	function saveSettings(patch: Partial<TrainerSettings>) {
+		return trainer.saveSettings(patch);
 	}
 
-	interface TrainerState {
-		goal_level: number;
-		rep_count: number;
-		rep_target: number;
-		depth_raw_mm: number;
-		depth_mm: number;
-		reference_mm: number;
-		session_active: boolean;
+	function command(patch: Partial<TrainerCommand>) {
+		return trainer.command(patch);
 	}
-
-	let settings: TrainerSettings = $state({
-		reference_mm: 150,
-		max_depth_mm: 145,
-		calibration_mm: 0,
-		level1_mm: 40,
-		level2_mm: 60,
-		level3_mm: 80,
-		level4_mm: 100,
-		level5_mm: 120,
-		level1_max_mm: 60,
-		level2_max_mm: 80,
-		level3_max_mm: 100,
-		level4_max_mm: 120,
-		level5_max_mm: 140,
-		hold_seconds: 3,
-		auto_advance: false,
-		play_mode: 0,
-		reps_target: 0,
-		praise: 'GOOD THING',
-		filter_tau_s: 0.2,
-		session_stop_s: 8,
-		units: 0,
-		display_brightness: 70,
-		dim_brightness: 10,
-		display_timeout_s: 0,
-		panel_centre_x: 225,
-		panel_centre_y: 231
-	});
-
-	let state: TrainerState = $state({
-		goal_level: 0,
-		rep_count: 0,
-		rep_target: 0,
-		depth_raw_mm: -1,
-		depth_mm: 0,
-		reference_mm: 150,
-		session_active: false
-	});
-
-	/* The two animations the trainer plays by itself. The names here are the quick
-	 * picks the panel is sized for; anything shorter fits too. */
-	const PRAISE_PICKS = ['GOOD GIRL', 'GOOD BOY', 'GOOD THING'];
 
 	/* The 433 MHz output as the firmware reports it. The full set of controls lives on the
 	 * Game page; this page shows the state and carries the same panic button, so the switch
 	 * can be turned off from wherever the operator happens to be. */
-	interface ShockStatus {
-		enabled: boolean;
-		model: string;
-		id: number;
-		channel: number;
-		max_intensity: number;
-		max_duration_ms: number;
-		min_gap_ms: number;
-		pin: number;
-		ready: boolean;
-		active: boolean;
-		frames: number;
-		rejects: number;
-		last_reason: string;
-	}
-
-	let shock: ShockStatus = $state({
-		enabled: false,
-		model: 'petrainer',
-		id: 1,
-		channel: 0,
-		max_intensity: 30,
-		max_duration_ms: 2000,
-		min_gap_ms: 500,
-		pin: 2,
-		ready: false,
-		active: false,
-		frames: 0,
-		rejects: 0,
-		last_reason: ''
-	});
-
-	async function loadShock() {
-		try {
-			const response = await fetch('/rest/shock', { method: 'GET', headers: authHeader() });
-			if (response.ok) shock = await response.json();
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
-	/* Switch the output off, then empty the queue - never the other way round. */
-	async function disableAllShocks() {
-		try {
-			await fetch('/rest/trainerSettings', {
-				method: 'POST',
-				headers: authHeader(),
-				body: JSON.stringify({ shock_enabled: false })
-			});
-			await fetch('/rest/shock/stop', { method: 'POST', headers: authHeader() });
-			notifications.success('All shocks are off, the queue is empty', 3000);
-		} catch (error) {
-			console.error('Error:', error);
-			notifications.error('The stop did not get through', 3000);
-		}
-		loadShock();
-	}
-
-	function authHeader() {
-		return {
-			Authorization: page.data.features.security ? 'Bearer ' + $user.bearer_token : 'Basic',
-			'Content-Type': 'application/json'
-		};
-	}
-
-	async function loadSettings() {
-		try {
-			const response = await fetch('/rest/trainerSettings', { method: 'GET', headers: authHeader() });
-			if (response.ok) settings = await response.json();
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
-	async function loadState() {
-		try {
-			const response = await fetch('/rest/trainerState', { method: 'GET', headers: authHeader() });
-			if (response.ok) state = await response.json();
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
-	async function saveSettings(patch: Partial<TrainerSettings>) {
-		try {
-			const response = await fetch('/rest/trainerSettings', {
-				method: 'POST',
-				headers: authHeader(),
-				body: JSON.stringify(patch)
-			});
-			if (response.ok) {
-				settings = await response.json();
-			} else {
-				notifications.error('Setting rejected (' + response.status + ')', 3000);
-			}
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
+	const shockMonitor = new ShockMonitor();
+	const shock = shockMonitor.state;
+	const loadShock = () => shockMonitor.load();
+	const disableAllShocks = () => shockMonitor.stop();
 
 	/* Play one of the panel animations now, so it can be seen without doing a rep. */
-	async function playEffect(kind: number) {
+	function playEffect(kind: number) {
 		const patch =
 			kind === 2
-				? { fx: 2, fx_count: state.rep_count || 5, fx_text: settings.praise }
-				: { fx: 1, fx_count: (state.rep_count || 0) + 1 };
-		try {
-			const response = await fetch('/rest/trainerState', {
-				method: 'POST',
-				headers: authHeader(),
-				body: JSON.stringify(patch)
-			});
-			if (!response.ok) notifications.error('Command rejected (' + response.status + ')', 3000);
-		} catch (error) {
-			console.error('Error:', error);
-		}
+				? { fx: 2, fx_count: trainerState.rep_count || 5, fx_text: settings.praise }
+				: { fx: 1, fx_count: (trainerState.rep_count || 0) + 1 };
+		return command(patch);
 	}
 
 	onMount(() => {
-		loadSettings();
-		loadState();
+		trainer.loadSettings();
+		trainer.loadState();
 		loadShock();
-		const timer = setInterval(loadState, 2000);
+		const unsubscribe = trainer.subscribe();
 		const shockTimer = setInterval(loadShock, 3000);
 		return () => {
-			clearInterval(timer);
+			unsubscribe();
 			clearInterval(shockTimer);
 		};
 	});
@@ -276,8 +103,9 @@
 				The distance at which the depth counts as 0. Everything closer is depth.
 			</div>
 			<div class="label">
-				Right now: {state.depth_raw_mm >= 0 ? state.depth_raw_mm.toFixed(0) + ' mm' : '--'} in front of
-				the sensor, depth {state.depth_mm.toFixed(1)} mm.
+				Right now: {trainerState.depth_raw_mm >= 0
+					? trainerState.depth_raw_mm.toFixed(0) + ' mm'
+					: '--'} in front of the sensor, depth {trainerState.depth_mm.toFixed(1)} mm.
 			</div>
 		</div>
 
@@ -311,8 +139,8 @@
 				onchange={() => saveSettings({ calibration_mm: settings.calibration_mm })}
 			/>
 			<div class="label">
-				Added to every distance. "Zero here" on the trainer page writes this value so the distance in
-				front of the sensor means depth 0.
+				Added to every distance. "Zero here" on the trainer page writes this value so the distance
+				in front of the sensor means depth 0.
 			</div>
 		</div>
 
@@ -344,43 +172,6 @@
 				<option value={2}>inches</option>
 			</select>
 			<div class="label">The panel and the live readout follow this.</div>
-		</div>
-
-		<div class="fieldset">
-			<label class="label" for="centrex">Panel centre X ({settings.panel_centre_x})</label>
-			<input
-				id="centrex"
-				type="range"
-				class="range range-secondary"
-				min="200"
-				max="280"
-				step="1"
-				bind:value={settings.panel_centre_x}
-				onchange={() => saveSettings({ panel_centre_x: settings.panel_centre_x })}
-			/>
-			<div class="label">
-				The round window is glued on by hand and is not always centred on the 480 wide panel, so
-				the whole layout is moved. The default came from measuring this board's window: about 15
-				px left of the middle.
-			</div>
-		</div>
-
-		<div class="fieldset">
-			<label class="label" for="centrey">Panel centre Y ({settings.panel_centre_y})</label>
-			<input
-				id="centrey"
-				type="range"
-				class="range range-secondary"
-				min="200"
-				max="280"
-				step="1"
-				bind:value={settings.panel_centre_y}
-				onchange={() => saveSettings({ panel_centre_y: settings.panel_centre_y })}
-			/>
-			<div class="label">
-				About 9 px above the middle on this board. Nudge either value until the ring looks centred
-				in the round window; the panel moves as you let the slider go.
-			</div>
 		</div>
 	</div>
 </SettingsCard>
@@ -420,8 +211,8 @@
 	{/snippet}
 
 	<div class="label">
-		What the trainer's panel draws with. A change repaints the panel at once, so the picker and
-		the panel do not sit out of step.
+		What the trainer's panel draws with. A change repaints the panel at once, so the picker and the
+		panel do not sit out of step.
 	</div>
 
 	<div class="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2">
@@ -455,15 +246,15 @@
 
 	<div class="label">
 		The game can send one shock command to a collar receiver through the module on GPIO {shock.pin}.
-		Switch it on, choose the model and set the caps on the Game page; this page only shows the
-		state and carries the panic button.
+		Switch it on, choose the model and set the caps on the Game page; this page only shows the state
+		and carries the panic button.
 	</div>
 
 	<div class="rounded-box bg-base-100 p-3">
 		{#if shock.enabled}
 			<span class="text-error font-bold">ARMED</span>
-			- {shock.model}, at most {shock.max_intensity} % for {shock.max_duration_ms} ms, one command
-			every {shock.min_gap_ms} ms.
+			- {shock.model}, at most {shock.max_intensity} % for {shock.max_duration_ms} ms, one command every
+			{shock.min_gap_ms} ms.
 		{:else}
 			<span class="font-bold">Off.</span> Nothing is transmitted.
 		{/if}

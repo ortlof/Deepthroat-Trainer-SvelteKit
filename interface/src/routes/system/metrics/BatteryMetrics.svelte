@@ -1,22 +1,21 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
-	import { page } from '$app/state';
+	import { onMount } from 'svelte';
 	import SettingsCard from '$lib/components/SettingsCard.svelte';
 	import { slide } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { Chart, registerables } from 'chart.js';
-	import * as LuxonAdapter from 'chartjs-adapter-luxon';
+	import 'chartjs-adapter-luxon';
 	import Battery from '~icons/tabler/battery-automotive';
 	import { daisyColor } from '$lib/DaisyUiHelper';
 	import { batteryHistory } from '$lib/stores/battery';
 
 	Chart.register(...registerables);
-	Chart.register(LuxonAdapter);
 
-	let heapChartElement: HTMLCanvasElement = $state();
+	let heapChartElement: HTMLCanvasElement | undefined = $state();
 	let heapChart: Chart;
 
 	onMount(() => {
+		if (!heapChartElement) return;
 		heapChart = new Chart(heapChartElement, {
 			type: 'line',
 			data: {
@@ -101,9 +100,8 @@
 			}
 		});
 
-		setInterval(() => {
-			updateData(), 5000;
-		});
+		const timer = setInterval(updateData, 5000);
+		return () => { clearInterval(timer); heapChart.destroy(); };
 	});
 
 	function updateData() {

@@ -15,8 +15,8 @@
 	import Devices from '~icons/tabler/devices';
 	import type { ApSettings, ApStatus } from '$lib/types/models';
 
-	let apSettings: ApSettings = $state();
-	let apStatus: ApStatus = $state();
+	let apSettings = $state<ApSettings>();
+	let apStatus = $state<ApStatus>();
 
 	let formField: any = $state();
 
@@ -116,6 +116,7 @@
 	}
 
 	function handleSubmitAP() {
+		if (!apSettings) return;
 		let valid = true;
 
 		// Validate SSID
@@ -178,10 +179,10 @@
 		}
 	}
 
-	function preventDefault(fn) {
-		return function (event) {
+	function preventDefault(fn: (event: Event) => void) {
+		return function (event: Event) {
 			event.preventDefault();
-			fn.call(this, event);
+			fn(event);
 		};
 	}
 </script>
@@ -196,7 +197,8 @@
 	<div class="w-full">
 		{#await getAPStatus()}
 			<Spinner />
-		{:then nothing}
+		{:then}
+{#if apStatus}
 			<div
 				class="flex w-full flex-col space-y-1"
 				transition:slide|local={{ duration: 300, easing: cubicOut }}
@@ -251,7 +253,8 @@
 					</div>
 				</div>
 			</div>
-		{/await}
+		{/if}
+{/await}
 	</div>
 
 	{#if !page.data.features.security || $user.admin}
@@ -263,7 +266,8 @@
 			</div>
 			{#await getAPSettings()}
 				<Spinner />
-			{:then nothing}
+			{:then}
+{#if apSettings}
 				<div
 					class="flex flex-col gap-2 p-0"
 					transition:slide|local={{ duration: 300, easing: cubicOut }}
@@ -418,7 +422,8 @@
 						</div>
 					</form>
 				</div>
-			{/await}
+			{/if}
+{/await}
 		</div>
 	{/if}
 </SettingsCard>

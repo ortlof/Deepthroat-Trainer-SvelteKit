@@ -7,7 +7,8 @@ TrainerSettingsService::TrainerSettingsService(PsychicHttpServer *server, ESP32S
                                                                                                            server,
                                                                                                            TRAINER_SETTINGS_ENDPOINT_PATH,
                                                                                                            sveltekit->getSecurityManager(),
-                                                                                                           AuthenticationPredicates::IS_AUTHENTICATED),
+                                                                                                           AuthenticationPredicates::IS_AUTHENTICATED,
+                                                                                                           AuthenticationPredicates::IS_ADMIN),
                                                                                                        _fsPersistence(
                                                                                                            TrainerSettings::read,
                                                                                                            TrainerSettings::update,

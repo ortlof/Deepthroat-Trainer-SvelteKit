@@ -84,13 +84,13 @@ struct RepCount
 
 /* The rest between reps, counted down rather than up.
  *
- * Basti asked for it in these terms: the break is configured in the game menu, it counts down in
- * place, the set ends if he never comes back from it, and the depth that counts as "out" is
- * configurable so a break does not have to be a full return.
+ * The break is configured in the game menu, it counts down in place, and the depth
+ * that counts as "out" is configurable so a break does not have to be a full return.
  *
- * So a break runs while the depth is at or under breakDepthMm and the next rep is armed. It ends
- * two ways: the depth goes back past that line, which is the operator starting the next rep, or the
- * configured rest runs out - and running out is how a set finishes without anybody deciding to. */
+ * A break runs while the depth is at or under breakDepthMm and the next rep is armed.
+ * It ends when the depth goes back past that line, which is the operator starting the
+ * next rep. The configured rest running out only stops the countdown: a break is a
+ * pause, not a deadline, so it never ends the run (Basti's rule, 2 Dec 2026). */
 struct RepBreak
 {
     bool running = false;

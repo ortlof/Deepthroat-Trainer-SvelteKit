@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
+	import { untrack } from 'svelte';
 	import { modals } from 'svelte-modals';
 	import { fly } from 'svelte/transition';
 	import InputPassword from '$lib/components/InputPassword.svelte';
@@ -28,7 +29,7 @@
 
 	// Make passed object reactive to prevent Svelte warning 'binding_property_non_reactive'
 	// https://github.com/sveltejs/svelte/issues/12320
-	let user = $state(_user);
+	let user = $state(untrack(() => _user));
 
 	let errorUsername = $state(false);
 
@@ -51,10 +52,10 @@
 		}
 	}
 
-	function preventDefault(fn) {
-		return function (event) {
+	function preventDefault(fn: (event: Event) => void) {
+		return function (event: Event) {
 			event.preventDefault();
-			fn.call(this, event);
+			fn(event);
 		};
 	}
 </script>

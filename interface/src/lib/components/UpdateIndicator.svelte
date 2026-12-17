@@ -1,7 +1,6 @@
 <script lang="ts">
+	import { openModal } from '$lib/components/openModal';
 	import { page } from '$app/state';
-	import { modals } from 'svelte-modals';
-	import type { ModalComponent } from 'svelte-modals';
 	import { user } from '$lib/stores/user';
 	import { notifications } from '$lib/components/toasts/notifications';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -88,7 +87,7 @@
 	});
 
 	function confirmGithubUpdate(url: string) {
-		modals.open(ConfirmDialog as unknown as ModalComponent<any>, {
+		openModal(ConfirmDialog, {
 			title: 'Confirm flashing new firmware to the device',
 			message: 'Are you sure you want to overwrite the existing firmware with a new one?',
 			labels: {
@@ -97,7 +96,7 @@
 			},
 			onConfirm: () => {
 				postGithubDownload(url);
-				modals.open(FirmwareUpdateDialog, {
+				openModal(FirmwareUpdateDialog, {
 					title: 'Downloading Firmware'
 				});
 			}

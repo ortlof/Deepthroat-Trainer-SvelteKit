@@ -22,6 +22,7 @@ protected:
     StatefulService<T> *_statefulService;
     SecurityManager *_securityManager;
     AuthenticationPredicate _authenticationPredicate;
+    AuthenticationPredicate _writeAuthenticationPredicate;
     PsychicHttpServer *_server;
     const char *_servicePath;
 
@@ -32,13 +33,15 @@ public:
                  PsychicHttpServer *server,
                  const char *servicePath,
                  SecurityManager *securityManager,
-                 AuthenticationPredicate authenticationPredicate = AuthenticationPredicates::IS_ADMIN) : _stateReader(stateReader),
+                 AuthenticationPredicate authenticationPredicate = AuthenticationPredicates::IS_ADMIN,
+                 AuthenticationPredicate writeAuthenticationPredicate = {}) : _stateReader(stateReader),
                                                                                                          _stateUpdater(stateUpdater),
                                                                                                          _statefulService(statefulService),
                                                                                                          _server(server),
                                                                                                          _servicePath(servicePath),
                                                                                                          _securityManager(securityManager),
-                                                                                                         _authenticationPredicate(authenticationPredicate)
+                                                                                                         _authenticationPredicate(authenticationPredicate),
+                                                                                                         _writeAuthenticationPredicate(writeAuthenticationPredicate ? writeAuthenticationPredicate : authenticationPredicate)
     {
     }
 
@@ -103,7 +106,7 @@ public:
 
                             return response.send();
                         },
-                        _authenticationPredicate));
+                        _writeAuthenticationPredicate));
 
         ESP_LOGV(SVK_TAG, "Registered POST endpoint: %s", _servicePath);
     }

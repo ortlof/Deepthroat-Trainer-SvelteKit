@@ -1,0 +1,652 @@
+{
+  "state": {
+    "session_start": {
+      "type": "boolean",
+      "default": false
+    },
+    "session_stop": {
+      "type": "boolean",
+      "default": false
+    },
+    "zero": {
+      "type": "boolean",
+      "default": false
+    },
+    "reset_peak": {
+      "type": "boolean",
+      "default": false
+    },
+    "goal_level": {
+      "type": "number",
+      "default": 0
+    },
+    "display_on": {
+      "type": "boolean",
+      "default": true
+    },
+    "menu_open": {
+      "type": "boolean",
+      "default": false
+    },
+    "menu_press": {
+      "type": "number",
+      "default": -1
+    },
+    "menu_locked": {
+      "type": "boolean",
+      "default": false
+    },
+    "sensor_present": {
+      "type": "boolean",
+      "default": false
+    },
+    "sensor_model_id": {
+      "type": "number",
+      "default": 0
+    },
+    "sensor_model": {
+      "type": "string",
+      "default": "unknown"
+    },
+    "sensor_mode": {
+      "type": "string",
+      "default": "absent"
+    },
+    "sensor_status": {
+      "type": "number",
+      "default": -1
+    },
+    "sensor_status_text": {
+      "type": "string",
+      "default": "no sample yet"
+    },
+    "range_mm": {
+      "type": "number",
+      "default": -1
+    },
+    "sensor_good": {
+      "type": "number",
+      "default": 0
+    },
+    "sensor_bad": {
+      "type": "number",
+      "default": 0
+    },
+    "sensor_suspended": {
+      "type": "boolean",
+      "default": false
+    },
+    "cal_step": {
+      "type": "number",
+      "default": 0
+    },
+    "cal_range_mm": {
+      "type": "number",
+      "default": -1
+    },
+    "cal_zero_mm": {
+      "type": "number",
+      "default": -1
+    },
+    "cal_full_mm": {
+      "type": "number",
+      "default": -1
+    },
+    "cal_stable": {
+      "type": "boolean",
+      "default": false
+    },
+    "depth_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "depth_raw_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "peak_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "gauge": {
+      "type": "number",
+      "default": 0
+    },
+    "level": {
+      "type": "number",
+      "default": 0
+    },
+    "level_name": {
+      "type": "string",
+      "default": "Warm up"
+    },
+    "goal_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "goal_limit_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "in_zone": {
+      "type": "boolean",
+      "default": false
+    },
+    "hold_complete": {
+      "type": "boolean",
+      "default": false
+    },
+    "hold_progress": {
+      "type": "number",
+      "default": 0
+    },
+    "hold_seconds_held": {
+      "type": "number",
+      "default": 0
+    },
+    "hold_seconds_needed": {
+      "type": "number",
+      "default": 3
+    },
+    "session_active": {
+      "type": "boolean",
+      "default": false
+    },
+    "session_seconds": {
+      "type": "number",
+      "default": 0
+    },
+    "session_avg_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "session_deep_seconds": {
+      "type": "number",
+      "default": 0
+    },
+    "session_holds": {
+      "type": "number",
+      "default": 0
+    },
+    "play_mode": {
+      "type": "number",
+      "default": 0
+    },
+    "rep_count": {
+      "type": "number",
+      "default": 0
+    },
+    "rep_break_s": {
+      "type": "number",
+      "default": 0
+    },
+    "rep_target": {
+      "type": "number",
+      "default": 0
+    },
+    "rep_armed": {
+      "type": "boolean",
+      "default": true
+    },
+    "reps_left": {
+      "type": "number",
+      "default": 0
+    },
+    "last_session_peak_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "last_session_avg_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "last_session_seconds": {
+      "type": "number",
+      "default": 0
+    },
+    "last_session_holds": {
+      "type": "number",
+      "default": 0
+    },
+    "last_session_at": {
+      "type": "number",
+      "default": 0
+    },
+    "display_present": {
+      "type": "boolean",
+      "default": false
+    },
+    "display_on_state": {
+      "type": "boolean",
+      "default": true
+    },
+    "display_brightness": {
+      "type": "number",
+      "default": 70
+    },
+    "display_frames": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_present": {
+      "type": "boolean",
+      "default": false
+    },
+    "touch_presses": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_chip_id": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_irq": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_auto_sleep": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_x": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_y": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_reads": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_read_failures": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_irq_pulses": {
+      "type": "number",
+      "default": 0
+    },
+    "touch_frames": {
+      "type": "number",
+      "default": 0
+    },
+    "battery_v": {
+      "type": "number",
+      "default": 0
+    },
+    "battery_known": {
+      "type": "boolean",
+      "default": false
+    },
+    "units": {
+      "type": "number",
+      "default": 0
+    },
+    "reference_mm": {
+      "type": "number",
+      "default": 150
+    },
+    "auto_advance": {
+      "type": "boolean",
+      "default": false
+    },
+    "notice": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "commands": {
+    "session_start": {
+      "type": "boolean",
+      "default": false
+    },
+    "session_stop": {
+      "type": "boolean",
+      "default": false
+    },
+    "zero": {
+      "type": "boolean",
+      "default": false
+    },
+    "reset_peak": {
+      "type": "boolean",
+      "default": false
+    },
+    "goal_level": {
+      "type": "number",
+      "default": 0
+    },
+    "display_on": {
+      "type": "boolean",
+      "default": true
+    },
+    "menu_open": {
+      "type": "boolean",
+      "default": false
+    },
+    "menu_press": {
+      "type": "number",
+      "default": -1
+    },
+    "fx": {
+      "type": "number",
+      "default": 0
+    },
+    "fx_count": {
+      "type": "number",
+      "default": 0
+    },
+    "fx_text": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "settings": {
+    "reference_mm": {
+      "type": "number",
+      "default": 150
+    },
+    "max_depth_mm": {
+      "type": "number",
+      "default": 145
+    },
+    "calibration_mm": {
+      "type": "number",
+      "default": 0
+    },
+    "level_count": {
+      "type": "number",
+      "default": 5
+    },
+    "level1_mm": {
+      "type": "number",
+      "default": 40
+    },
+    "level1_max_mm": {
+      "type": "number",
+      "default": 60
+    },
+    "level2_mm": {
+      "type": "number",
+      "default": 60
+    },
+    "level2_max_mm": {
+      "type": "number",
+      "default": 80
+    },
+    "level3_mm": {
+      "type": "number",
+      "default": 80
+    },
+    "level3_max_mm": {
+      "type": "number",
+      "default": 100
+    },
+    "level4_mm": {
+      "type": "number",
+      "default": 100
+    },
+    "level4_max_mm": {
+      "type": "number",
+      "default": 120
+    },
+    "level5_mm": {
+      "type": "number",
+      "default": 120
+    },
+    "level5_max_mm": {
+      "type": "number",
+      "default": 140
+    },
+    "level6_mm": {
+      "type": "number",
+      "default": 140
+    },
+    "level6_max_mm": {
+      "type": "number",
+      "default": 160
+    },
+    "level7_mm": {
+      "type": "number",
+      "default": 160
+    },
+    "level7_max_mm": {
+      "type": "number",
+      "default": 180
+    },
+    "level8_mm": {
+      "type": "number",
+      "default": 180
+    },
+    "level8_max_mm": {
+      "type": "number",
+      "default": 200
+    },
+    "level9_mm": {
+      "type": "number",
+      "default": 200
+    },
+    "level9_max_mm": {
+      "type": "number",
+      "default": 220
+    },
+    "level10_mm": {
+      "type": "number",
+      "default": 200
+    },
+    "level10_max_mm": {
+      "type": "number",
+      "default": 220
+    },
+    "hold_seconds": {
+      "type": "number",
+      "default": 3
+    },
+    "auto_advance": {
+      "type": "boolean",
+      "default": false
+    },
+    "level_count_down": {
+      "type": "boolean",
+      "default": false
+    },
+    "play_mode": {
+      "type": "number",
+      "default": 0
+    },
+    "reps_target": {
+      "type": "number",
+      "default": 0
+    },
+    "praise": {
+      "type": "string",
+      "default": "GOOD THING"
+    },
+    "filter_tau_s": {
+      "type": "number",
+      "default": 0.2
+    },
+    "session_stop_s": {
+      "type": "number",
+      "default": 8
+    },
+    "units": {
+      "type": "number",
+      "default": 0
+    },
+    "display_brightness": {
+      "type": "number",
+      "default": 70
+    },
+    "dim_brightness": {
+      "type": "number",
+      "default": 10
+    },
+    "display_timeout_s": {
+      "type": "number",
+      "default": 0
+    },
+    "break_seconds": {
+      "type": "number",
+      "default": 0
+    },
+    "break_depth_mm": {
+      "type": "number",
+      "default": 8
+    },
+    "shock_enabled": {
+      "type": "boolean",
+      "default": false
+    },
+    "shock_model": {
+      "type": "number",
+      "default": 1
+    },
+    "shock_id": {
+      "type": "number",
+      "default": 1
+    },
+    "shock_channel": {
+      "type": "number",
+      "default": 0
+    },
+    "shock_max_intensity": {
+      "type": "number",
+      "default": 30
+    },
+    "shock_max_duration_ms": {
+      "type": "number",
+      "default": 2000
+    },
+    "shock_min_gap_ms": {
+      "type": "number",
+      "default": 500
+    },
+    "panel_centre_x": {
+      "type": "number",
+      "default": 233
+    },
+    "panel_centre_y": {
+      "type": "number",
+      "default": 233
+    },
+    "colour_bg": {
+      "type": "string",
+      "default": "#000000"
+    },
+    "colour_track": {
+      "type": "string",
+      "default": "#383838"
+    },
+    "colour_accent": {
+      "type": "string",
+      "default": "#00ffff"
+    },
+    "colour_zone": {
+      "type": "string",
+      "default": "#00ff00"
+    },
+    "colour_done": {
+      "type": "string",
+      "default": "#ffffff"
+    },
+    "colour_goal": {
+      "type": "string",
+      "default": "#ffa500"
+    },
+    "colour_peak": {
+      "type": "string",
+      "default": "#7b7d7b"
+    },
+    "colour_text": {
+      "type": "string",
+      "default": "#ffffff"
+    },
+    "colour_dim": {
+      "type": "string",
+      "default": "#9c9d9c"
+    },
+    "colour_warn": {
+      "type": "string",
+      "default": "#ff0000"
+    },
+    "ladder_base": {
+      "type": "number",
+      "default": 0
+    },
+    "ladder_width": {
+      "type": "number",
+      "default": 20
+    },
+    "ladder_preset_count": {
+      "type": "number",
+      "default": 0
+    },
+    "ladder_preset1_name": {
+      "type": "string",
+      "default": ""
+    },
+    "ladder_preset1_base": {
+      "type": "number",
+      "default": 0
+    },
+    "ladder_preset1_width": {
+      "type": "number",
+      "default": 20
+    },
+    "ladder_preset1_levels": {
+      "type": "number",
+      "default": 6
+    },
+    "ladder_preset2_name": {
+      "type": "string",
+      "default": ""
+    },
+    "ladder_preset2_base": {
+      "type": "number",
+      "default": 0
+    },
+    "ladder_preset2_width": {
+      "type": "number",
+      "default": 30
+    },
+    "ladder_preset2_levels": {
+      "type": "number",
+      "default": 4
+    },
+    "ladder_preset3_name": {
+      "type": "string",
+      "default": ""
+    },
+    "ladder_preset3_base": {
+      "type": "number",
+      "default": 0
+    },
+    "ladder_preset3_width": {
+      "type": "number",
+      "default": 40
+    },
+    "ladder_preset3_levels": {
+      "type": "number",
+      "default": 3
+    },
+    "ladder_preset4_name": {
+      "type": "string",
+      "default": ""
+    },
+    "ladder_preset4_base": {
+      "type": "number",
+      "default": 0
+    },
+    "ladder_preset4_width": {
+      "type": "number",
+      "default": 50
+    },
+    "ladder_preset4_levels": {
+      "type": "number",
+      "default": 2
+    }
+  }
+}

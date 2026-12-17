@@ -14,6 +14,8 @@
 
 #include <SecuritySettingsService.h>
 
+#include <ctime>
+
 #if FT_ENABLED(FT_SECURITY)
 
 SecuritySettingsService::SecuritySettingsService(PsychicHttpServer *server, FS *fs) : _server(server),
@@ -104,12 +106,30 @@ inline void populateJWTPayload(JsonObject &payload, User *user)
     payload["admin"] = user->admin;
 }
 
+namespace
+{
+constexpr time_t kMinValidEpoch = 1700000000; /* 2023-11-14: before NTP the clock is not real */
+constexpr uint32_t kTokenLifetimeSeconds = 7u * 24u * 60u * 60u;
+}
+
 boolean SecuritySettingsService::validatePayload(JsonObject &parsedPayload, User *user)
 {
-    JsonDocument jsonDocument;
-    JsonObject payload = jsonDocument.to<JsonObject>();
-    populateJWTPayload(payload, user);
-    return payload == parsedPayload;
+    if ((parsedPayload["username"] | String("")) != user->username ||
+        (parsedPayload["admin"] | false) != user->admin)
+    {
+        return false;
+    }
+    const uint32_t exp = parsedPayload["exp"] | 0u;
+    if (exp == 0)
+    {
+        return false; /* tokens without an expiry are from an old firmware */
+    }
+    const time_t now = time(nullptr);
+    if (now >= kMinValidEpoch && (time_t)exp <= now)
+    {
+        return false;
+    }
+    return true;
 }
 
 String SecuritySettingsService::generateJWT(User *user)
@@ -117,6 +137,10 @@ String SecuritySettingsService::generateJWT(User *user)
     JsonDocument jsonDocument;
     JsonObject payload = jsonDocument.to<JsonObject>();
     populateJWTPayload(payload, user);
+    const time_t now = time(nullptr);
+    payload["exp"] = now >= kMinValidEpoch
+                         ? (uint32_t)(now + kTokenLifetimeSeconds)
+                         : (uint32_t)0xFFFFFFFFu; /* clock not set yet: long-lived until NTP */
     return _jwtHandler.buildJWT(payload);
 }
 
@@ -174,7 +198,12 @@ PsychicJsonRequestCallback SecuritySettingsService::wrapCallback(PsychicJsonRequ
 
 esp_err_t SecuritySettingsService::generateToken(PsychicRequest *request)
 {
-    String usernameParam = request->getParam("username")->value();
+    PsychicWebParameter *username = request->getParam("username");
+    if (username == nullptr)
+    {
+        return request->reply(400, "text/plain", "username required");
+    }
+    String usernameParam = username->value();
     for (User _user : _state.users)
     {
         if (_user.username == usernameParam)

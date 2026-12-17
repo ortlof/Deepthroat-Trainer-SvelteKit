@@ -486,6 +486,7 @@ public:
     TrainerSettingsService(PsychicHttpServer *server, ESP32SvelteKit *sveltekit);
 
     void begin();
+    bool persist() { return _fsPersistence.writeToFS(); }
 
 private:
     HttpEndpoint<TrainerSettings> _httpEndpoint;

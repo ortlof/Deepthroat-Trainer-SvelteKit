@@ -13,8 +13,8 @@
 	import Client from '~icons/tabler/robot';
 	import type { MQTTSettings, MQTTStatus } from '$lib/types/models';
 
-	let mqttSettings: MQTTSettings = $state();
-	let mqttStatus: MQTTStatus = $state();
+	let mqttSettings = $state<MQTTSettings>();
+	let mqttStatus = $state<MQTTStatus>();
 
 	let formField: any = $state();
 
@@ -93,6 +93,7 @@
 	}
 
 	function handleSubmitMQTT() {
+		if (!mqttSettings) return;
 		let valid = true;
 
 		// Validate Server URI
@@ -131,10 +132,10 @@
 		}
 	}
 
-	function preventDefault(fn) {
-		return function (event) {
+	function preventDefault(fn: (event: Event) => void) {
+		return function (event: Event) {
 			event.preventDefault();
-			fn.call(this, event);
+			fn(event);
 		};
 	}
 </script>
@@ -149,7 +150,8 @@
 	<div class="w-full">
 		{#await getMQTTStatus()}
 			<Spinner />
-		{:then nothing}
+		{:then}
+{#if mqttStatus}
 			<div
 				class="flex w-full flex-col space-y-1"
 				transition:slide|local={{ duration: 300, easing: cubicOut }}
@@ -192,11 +194,12 @@
 					</div>
 				</div>
 			</div>
-		{/await}
+		{/if}
+{/await}
 	</div>
 
-	{#if !page.data.features.security || $user.admin}
-		<Collapsible open={false} class="shadow-lg" icon={null} opened={() => {}} closed={() => {}}>
+	{#if mqttSettings && (!page.data.features.security || $user.admin)}
+		<Collapsible open={false} class="shadow-lg" opened={() => {}} closed={() => {}}>
 			{#snippet title()}
 				<span>Change MQTT Settings</span>
 			{/snippet}

@@ -144,8 +144,10 @@ String WiFiSettingsService::getIP()
 
 void WiFiSettingsService::manageSTA()
 {
-    // Abort if already connected, if we have no SSID, or are in offline mode
-    if (WiFi.isConnected() || _state.wifiSettings.empty() || _state.staConnectionMode == (u_int8_t)STAConnectionMode::OFFLINE)
+    // Abort if already connected or associated (DHCP still pending), if we have no SSID, or are in offline mode.
+    // isConnected() is false between association and the DHCP lease; retrying there scans and disconnects the join.
+    if (WiFi.isConnected() || WiFi.STA.connected() || _state.wifiSettings.empty() ||
+        _state.staConnectionMode == (u_int8_t)STAConnectionMode::OFFLINE)
     {
         return;
     }

@@ -67,10 +67,11 @@ namespace shock
         static void taskEntry(void *arg);
         void taskMain();
         bool transmit(const Symbol *symbols, size_t count);
-        void sendTerminator();
+        void sendTerminator(const Config &config);
         void noteReason(const char *why);
 
         Config _cfg;
+        portMUX_TYPE _configLock = portMUX_INITIALIZER_UNLOCKED;
         bool _ready = false;
         bool _active = false;
         int _pin = -1;

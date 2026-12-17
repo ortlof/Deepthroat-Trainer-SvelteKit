@@ -24,58 +24,10 @@
 #include <WiFiUdp.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
+#include "PartyCore.h"
 
 namespace party
 {
-
-enum class Mode : uint8_t
-{
-    Off = 0,
-    Infra = 1,
-    Adhoc = 2
-};
-
-constexpr uint16_t kBeaconPort = 4210;
-constexpr uint32_t kBeaconEveryMs = 2000;
-constexpr uint32_t kPeerExpireMs = 8000;
-constexpr size_t kMaxPeers = 8;
-
-/* Two kinds only: a push asks the player to do something, a reward says it was done.
- * Both are plain events on one envelope, so a panel, a phone and a later output box
- * consume the same message. */
-constexpr uint8_t kKindPush = 1;
-constexpr uint8_t kKindReward = 2;
-constexpr size_t kMaxEvents = 16;
-constexpr size_t kEventPayload = 96;
-
-struct Config
-{
-    bool enabled = false;
-    Mode mode = Mode::Off;
-    char name[24] = "party"; /* the party's name, shared by all its members */
-    char device[24] = "";    /* this device's name; empty means use the id */
-};
-
-struct Peer
-{
-    bool used = false;
-    char id[16] = "";
-    char name[24] = "";
-    char ip[16] = "";
-    char fw[16] = "";
-    bool host = false;
-    uint32_t lastSeenMs = 0;
-};
-
-struct Event
-{
-    uint32_t seq = 0; /* 0 means the slot is empty; seq starts at 1 */
-    uint32_t ms = 0;
-    uint8_t kind = 0;
-    char name[24] = "";
-    char payload[kEventPayload] = "{}";
-    bool sent = false; /* still in the outbox */
-};
 
 class TrainerParty
 {
@@ -88,6 +40,9 @@ public:
      * under a running HTTP server and an open socket is the kind of live change that fails
      * for reasons nobody reads in a log. Returns false when the values were rejected. */
     bool apply(const Config &next);
+    /* Parses a REST config patch, validates it and applies it. On failure sets error
+     * to the client-facing reason and returns false. */
+    bool patchConfig(const char *json, const char **error);
 
     /* not const: they take the roster lock */
     String statusJson();
@@ -121,6 +76,7 @@ private:
     void startServices();
     void sendBeacon();
     void pollBeacon();
+    bool acceptPacket(JsonDocument &doc, const String &fromIp);
     void pollBrowse();
     void prunePeers();
     void addPeer(JsonDocument &doc, const String &fromIp);
@@ -129,6 +85,7 @@ private:
     void emit(uint8_t kind, const char *name, const char *payload);
     void pumpEvents();
     void sendPacket(const char *buf, size_t size);
+    void sendSigned(JsonDocument &doc, IPAddress target);
     void setRole(const char *value);
 
     Config _cfg;
@@ -136,11 +93,11 @@ private:
     char _fw[16] = "";
     char _role[10] = "off";
     char _ssid[24] = "";
-    Peer _peers[kMaxPeers];
+    PartyCore _core;
     SemaphoreHandle_t _lock = nullptr;
     WiFiUDP _udp;
-    Event _events[kMaxEvents];
-    uint32_t _seq = 0;
+    uint32_t _packetSeq = 0;
+    char _session[33] = "";
     char _mode[12] = "idle";
     uint32_t _lastBeaconMs = 0;
     uint32_t _lastBrowseMs = 0;

@@ -130,13 +130,13 @@ an access point:
 
 | | |
 | --- | --- |
-| Network | `ESP32-SvelteKit-<last 12 hex of the WiFi MAC>` |
-| Password | `esp-sveltekit` (the framework default, `FACTORY_AP_PASSWORD`) |
+| Network | `DTT-Trainer-<last 12 hex of the WiFi MAC>` |
+| Password | `dtt-trainer` (`FACTORY_AP_PASSWORD`) |
 | Address | <http://192.168.4.1> |
 | Login | `admin` / `admin` |
 
-The password is the framework default until the AP settings are changed; if
-`esp-sveltekit` is refused, the AP password was set earlier and the form at
+The password is the factory default until the AP settings are changed; if
+`dtt-trainer` is refused, the AP password was set earlier and the form at
 <http://192.168.4.1/#/wifi> needs entering over the station address instead.
 
 Join that network, open the address, log in, and set the WiFi credentials on
@@ -472,18 +472,25 @@ when a session ends.
 
 ## Host tests
 
-The rules that turn a distance into a depth, a depth into a level and a level into
-a completed hold are in `src/trainer_math.h`, with no hardware dependency, and are
-tested on a PC together with the 433 MHz frame builders:
+The distance-to-depth maths (`src/trainer_math.h`), the run's ordering
+(`src/TrainerSession.h`) and the 433 MHz frame builders have no hardware
+dependency and are tested on a PC:
 
 ```sh
 test/host/run.sh
 # PASS: 289 checks, 0 failures
+# trainer session: 56 checks passed
+# contract: 74 state keys, 11 commands, 76 settings keys, both sides agree
 # 77 checks, 0 failures
 ```
 
-That is where a change to the maths should be checked first: it takes a second
-instead of a build and a flash.
+That is where a change to the maths or the session rules should be checked first:
+it takes a second instead of a build and a flash.
+
+The browser and the firmware share one contract in `schema/trainer.json`.
+`test/host/run.sh` fails if the firmware's `read()` keys drift from it.
+`npm run gen:types` (in `interface/`) regenerates the TypeScript types and
+defaults; `npm run check:contract` fails if the generated file is stale.
 
 ## Safety, hygiene and privacy
 

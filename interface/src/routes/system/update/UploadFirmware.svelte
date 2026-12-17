@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { openModal } from '$lib/components/openModal';
 	import { modals } from 'svelte-modals';
-	import type { ModalComponent } from 'svelte-modals';
 	import { user } from '$lib/stores/user';
 	import { page } from '$app/state';
 	import { slide } from 'svelte/transition';
@@ -189,7 +189,7 @@
 	}
 
 	function confirmBinUpload() {
-		modals.open(ConfirmDialog as unknown as ModalComponent<any>, {
+		openModal(ConfirmDialog, {
 			title: 'Confirm Flashing the Device',
 			message: 'Are you sure you want to overwrite the existing firmware with a new one?',
 			labels: {
@@ -201,7 +201,7 @@
 				// Reset OTA status before starting new upload
 				telemetry.setOTAStatus({ status: 'none', progress: 0, error: '' });
 				uploadBIN();
-				modals.open(FirmwareUpdateDialog as unknown as ModalComponent<any>, {
+				openModal(FirmwareUpdateDialog, {
 					title: 'Uploading Firmware'
 				});
 			}

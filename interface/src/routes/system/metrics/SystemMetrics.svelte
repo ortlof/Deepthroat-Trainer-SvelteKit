@@ -26,6 +26,7 @@
 	let hasPsramData = $derived(Math.max(...$analytics.psram_size) > 0);
 
 	onMount(() => {
+		if (!heapChartElement || !filesystemChartElement || !temperatureChartElement) return;
 		heapChart = new Chart(heapChartElement, {
 			type: 'line',
 			data: {
@@ -101,7 +102,7 @@
 		});
 		
 		// Only create PSRAM chart if PSRAM data is available
-		if (hasPsramData) {
+		if (hasPsramData && psramChartElement) {
 			psramChart = new Chart(psramChartElement, {
 			type: 'line',
 			data: {
@@ -299,9 +300,14 @@
 				}
 			}
 		});
-		setInterval(() => {
-			updateData(), 2000;
-		});
+		const timer = setInterval(updateData, 2000);
+		return () => {
+			clearInterval(timer);
+			heapChart.destroy();
+			psramChart?.destroy();
+			filesystemChart.destroy();
+			temperatureChart.destroy();
+		};
 	});
 
 	function updateData() {
@@ -309,19 +315,19 @@
 		heapChart.data.datasets[0].data = $analytics.used_heap;
 		heapChart.data.datasets[1].data = $analytics.max_alloc_heap;
 		heapChart.update('none');
-		heapChart.options.scales.y.max = Math.round(Math.max(...$analytics.total_heap));
+		if (heapChart.options.scales?.y) heapChart.options.scales.y.max = Math.round(Math.max(...$analytics.total_heap));
 
-		if (hasPsramData) {
+		if (hasPsramData && psramChart) {
 			psramChart.data.labels = $analytics.uptime;
 			psramChart.data.datasets[0].data = $analytics.used_psram;
 			psramChart.update('none');
-			psramChart.options.scales.y.max = Math.round(Math.max(...$analytics.psram_size));
+			if (psramChart.options.scales?.y) psramChart.options.scales.y.max = Math.round(Math.max(...$analytics.psram_size));
 		}
 
 		filesystemChart.data.labels = $analytics.uptime;
 		filesystemChart.data.datasets[0].data = $analytics.fs_used;
 		filesystemChart.update('none');
-		filesystemChart.options.scales.y.max = Math.round(Math.max(...$analytics.fs_total));
+		if (filesystemChart.options.scales?.y) filesystemChart.options.scales.y.max = Math.round(Math.max(...$analytics.fs_total));
 
 		temperatureChart.data.labels = $analytics.uptime;
 		temperatureChart.data.datasets[0].data = $analytics.core_temp;

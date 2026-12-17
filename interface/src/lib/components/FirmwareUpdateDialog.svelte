@@ -35,7 +35,7 @@
 
 	const RELOAD_COUNTDOWN_SECONDS = 10;
 	
-	let timerId: number | undefined = $state();
+	let timerId: ReturnType<typeof setInterval> | undefined = $state();
 	let countdown: number = $state(RELOAD_COUNTDOWN_SECONDS);
 
 	function hardReload() {
@@ -55,7 +55,7 @@
 					modals.closeAll();
 					hardReload();
 				}
-			}, 1000) as unknown as number;
+			}, 1000);
 
 			return () => {
 				if (timerId) clearInterval(timerId);

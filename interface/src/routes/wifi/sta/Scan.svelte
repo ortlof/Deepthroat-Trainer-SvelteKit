@@ -48,7 +48,7 @@
 			}
 		});
 		if ((await pollingResults()) == false) {
-			pollingId = setInterval(() => pollingResults(), 1000);
+			pollingId = window.setInterval(() => pollingResults(), 1000);
 		}
 		return;
 	}

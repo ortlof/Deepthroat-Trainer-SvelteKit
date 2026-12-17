@@ -19,17 +19,15 @@ function createWebSocket() {
 	}
 
 	function disconnect(reason: SocketEvent, event?: Event) {
-		//console.log('disconnect', reason, event);
 		ws.close();
 		set(false);
 		clearTimeout(unresponsiveTimeoutId);
 		clearTimeout(reconnectTimeoutId);
 		listeners.get(reason)?.forEach((listener) => listener(event));
-		reconnectTimeoutId = setTimeout(connect, 1000);
+		reconnectTimeoutId = window.setTimeout(connect, 1000);
 	}
 
 	function connect() {
-		//console.log('connect');
 		ws = new WebSocket(socketUrl);
 		ws.binaryType = 'arraybuffer';
 		ws.onopen = (ev) => {
@@ -65,19 +63,20 @@ function createWebSocket() {
 		let eventListeners = listeners.get(event);
 		if (!eventListeners) return;
 
-		if (!eventListeners.size) {
-			sendEvent('unsubscribe', event);
-		}
 		if (listener) {
-			eventListeners?.delete(listener);
-		} else {
+			eventListeners.delete(listener);
+		}
+		if (!listener || eventListeners.size === 0) {
 			listeners.delete(event);
+			if (!socketEvents.includes(event as SocketEvent)) {
+				sendEvent('unsubscribe', event);
+			}
 		}
 	}
 
 	function resetUnresponsiveCheck() {
 		clearTimeout(unresponsiveTimeoutId);
-		unresponsiveTimeoutId = setTimeout(() => disconnect('unresponsive'), 2000);
+		unresponsiveTimeoutId = window.setTimeout(() => disconnect('unresponsive'), 2000);
 	}
 
 	function send(msg: unknown) {

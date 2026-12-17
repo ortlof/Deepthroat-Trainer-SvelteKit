@@ -90,7 +90,7 @@ for 60 s closes its AP.
 All under the existing REST (behind the existing login, `FT_SECURITY=1`).
 
     GET  /rest/party                  party name, role, transport, members seen
-    POST /rest/party/config           {enabled, party, mode:"adhoc"|"infra", name}
+    POST /rest/party/config           {enabled, party, mode:"adhoc"|"infra", device, secret}
     GET  /rest/party/peers            roster: [{id, name, ip, fw, modes, lastSeenMs}]
     POST /rest/party/event            publish one event (any member may)
     GET  /rest/party/events?sse=1     event stream (SSE) for consumers
@@ -98,6 +98,15 @@ All under the existing REST (behind the existing login, `FT_SECURITY=1`).
 
 `enabled` is false by default, so a lone device on the bench behaves exactly as
 today. Discovery and the beacon only run when a party is on.
+
+Each member must be configured with the same randomly generated secret (16–63
+characters). Supply `secret` to the authenticated config endpoint on each device;
+the endpoint never returns it. Ad-hoc Wi-Fi uses this as its password, and party
+packets carry an HMAC-SHA256 authentication tag. Existing configurations without
+a secret remain off until configured. Update all party members together; older
+firmware cannot join. Each device uses a fresh boot challenge and checks packet
+counters to reject replayed commands. Party configuration uses HTTP, so configure
+the secret only on a trusted network.
 
 ## Event envelope
 

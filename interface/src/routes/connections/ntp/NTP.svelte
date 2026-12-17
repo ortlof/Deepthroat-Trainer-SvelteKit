@@ -16,8 +16,8 @@
 	import Stopwatch from '~icons/tabler/24-hours';
 	import type { NTPSettings, NTPStatus } from '$lib/types/models';
 
-	let ntpSettings: NTPSettings = $state();
-	let ntpStatus: NTPStatus = $state();
+	let ntpSettings = $state<NTPSettings>();
+	let ntpStatus = $state<NTPStatus>();
 
 	async function getNTPStatus() {
 		try {
@@ -92,6 +92,7 @@
 	}
 
 	function handleSubmitNTP() {
+		if (!ntpSettings) return;
 		let valid = true;
 
 		// Validate Server
@@ -144,10 +145,10 @@
 		return result;
 	}
 
-	function preventDefault(fn) {
-		return function (event) {
+	function preventDefault(fn: (event: Event) => void) {
+		return function (event: Event) {
 			event.preventDefault();
-			fn.call(this, event);
+			fn(event);
 		};
 	}
 </script>
@@ -162,7 +163,8 @@
 	<div class="w-full">
 		{#await getNTPStatus()}
 			<Spinner />
-		{:then nothing}
+		{:then}
+{#if ntpStatus}
 			<div
 				class="flex w-full flex-col space-y-1"
 				transition:slide|local={{ duration: 300, easing: cubicOut }}
@@ -242,11 +244,12 @@
 					</div>
 				</div>
 			</div>
-		{/await}
+		{/if}
+{/await}
 	</div>
 
-	{#if !page.data.features.security || $user.admin}
-		<Collapsible open={false} class="shadow-lg" icon={null} opened={() => {}} closed={() => {}}>
+	{#if ntpSettings && (!page.data.features.security || $user.admin)}
+		<Collapsible open={false} class="shadow-lg" opened={() => {}} closed={() => {}}>
 			{#snippet title()}
 				<span>Change NTP Settings</span>
 			{/snippet}

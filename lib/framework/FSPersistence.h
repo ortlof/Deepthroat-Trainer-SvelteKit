@@ -17,6 +17,7 @@
 
 #include <StatefulService.h>
 #include <FS.h>
+#include <freertos/semphr.h>
 
 template <class T>
 class FSPersistence
@@ -31,7 +32,8 @@ public:
                                           _statefulService(statefulService),
                                           _fs(fs),
                                           _filePath(filePath),
-                                          _updateHandlerId(0)
+                                          _updateHandlerId(0),
+                                          _writeLock(xSemaphoreCreateMutex())
     {
         enableUpdateHandler();
     }
@@ -40,6 +42,14 @@ public:
     {
         File settingsFile = _fs->open(_filePath, "r");
 
+        if (!settingsFile && _fs->exists(_filePath))
+        {
+            if (!quarantineDamagedFile())
+            {
+                _readError = true;
+            }
+            return;
+        }
         if (settingsFile)
         {
             JsonDocument jsonDocument;
@@ -52,6 +62,12 @@ public:
                 return;
             }
             settingsFile.close();
+            // Preserve a damaged file for recovery rather than overwriting it with defaults.
+            if (!quarantineDamagedFile())
+            {
+                _readError = true;
+            }
+            return;
         }
 
         // If we reach here we have not been successful in loading the config and hard-coded defaults are now applied.
@@ -63,6 +79,8 @@ public:
 
     bool writeToFS()
     {
+        if (_readError || !_writeLock || xSemaphoreTake(_writeLock, portMAX_DELAY) != pdTRUE)
+            return false;
         // create and populate a new json object
         JsonDocument jsonDocument;
         JsonObject jsonObject = jsonDocument.to<JsonObject>();
@@ -72,17 +90,29 @@ public:
         mkdirs();
 
         // serialize it to filesystem
-        File settingsFile = _fs->open(_filePath, "w");
+        String tempPath = String(_filePath) + ".tmp";
+        File settingsFile = _fs->open(tempPath, "w");
 
         // failed to open file, return false
         if (!settingsFile)
         {
+            xSemaphoreGive(_writeLock);
             return false;
         }
 
         // serialize the data to the file
-        serializeJson(jsonDocument, settingsFile);
+        const size_t expected = measureJson(jsonDocument);
+        const size_t written = serializeJson(jsonDocument, settingsFile);
+        settingsFile.flush();
+        const bool ok = written == expected && !settingsFile.getWriteError();
         settingsFile.close();
+        if (!ok || !_fs->rename(tempPath, _filePath))
+        {
+            _fs->remove(tempPath);
+            xSemaphoreGive(_writeLock);
+            return false;
+        }
+        xSemaphoreGive(_writeLock);
         return true;
     }
 
@@ -100,7 +130,7 @@ public:
         if (!_updateHandlerId)
         {
             _updateHandlerId = _statefulService->addUpdateHandler([&](const String &originId)
-                                                                  { writeToFS(); });
+                                                                  { if (!writeToFS()) Serial.printf("Settings save failed: %s\n", _filePath); });
         }
     }
 
@@ -111,6 +141,23 @@ private:
     FS *_fs;
     const char *_filePath;
     update_handler_id_t _updateHandlerId;
+    SemaphoreHandle_t _writeLock;
+    bool _readError = false;
+
+    /* Keep a damaged file next to the original, then start again with defaults. Without
+     * this, _readError would block every future save while the UI still reports success. */
+    bool quarantineDamagedFile()
+    {
+        String backupPath = String(_filePath) + ".bad";
+        _fs->remove(backupPath);
+        if (!_fs->rename(_filePath, backupPath))
+        {
+            return false;
+        }
+        applyDefaults();
+        writeToFS();
+        return true;
+    }
 
     // We assume we have a _filePath with format "/directory1/directory2/filename"
     // We create a directory for each missing parent

@@ -92,7 +92,11 @@ static void registerConnectivityChecks(PsychicHttpServer *server)
 void ESP32SvelteKit::begin()
 {
     ESP_LOGV(SVK_TAG, "Loading settings from files system");
-    ESPFS.begin(true);
+    if (!ESPFS.begin(false))
+    {
+        ESP_LOGE(SVK_TAG, "Filesystem unavailable; refusing to start services");
+        return;
+    }
 
 #if FT_ENABLED(FT_ETHERNET)
     _ethernetSettingsService.initEthernet();

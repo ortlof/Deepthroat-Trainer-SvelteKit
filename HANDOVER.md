@@ -17,9 +17,14 @@ LCD-1.85 board was a dead end (panel init never settled) and is gone from the tr
 history). It carries the hard-won procedure — flashing, the serial console, the PSRAM canvas, the
 "draw once" guard trap, the fx/palette coupling, the crop-verification recipe, and the traps below.
 
-Running firmware is **0.56.2**, flashed over serial.
+Running firmware is **0.58.1**, flashed over serial.
 
-**Temporary bring-up code still in the tree:** none as of 0.56.2. The `[x29]` register dump and the
+The run's ordering lives in `src/TrainerSession.h`; the browser and firmware share
+one contract in `schema/trainer.json`, checked by `test/host/run.sh` and
+`npm run check:contract`; commands from the network are queued to the trainer task.
+CI runs host tests, the interface check and the firmware build on every PR and push.
+
+**Temporary bring-up code still in the tree:** none as of 0.58.1. The `[x29]` register dump and the
 `sensor` diagnostic print are removed; the status line carries the diagnostic numbers instead.
 
 **The panel has no readable memory: the frame lives in PSRAM.** CO5300 GRAM cannot be read back, so
@@ -50,6 +55,8 @@ with "multiple access on port?".
 | `s` | one line of live state |
 | `m` | press the menu chip |
 | `n` | start/stop a session |
+| `g <level>` / `g 0` | set the goal level, 0 = free play |
+| `p <0\|1>` | set the play mode, 0 = hold, 1 = reps |
 | `d <mm>` / `d off` | inject a bench depth, so the whole sample chain runs with nothing in front of the sensor |
 | `f x y w h` | crop of the panel as base64 RGB565 |
 

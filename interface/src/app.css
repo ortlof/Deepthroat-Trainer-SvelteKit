@@ -44,8 +44,7 @@
 /*
   daisyUI's horizontal stats are one row that does not shrink, so the fourth stat is clipped
   in the "Sensor and board" card. The class on the element is the responsive variant
-  (sm:stats-horizontal), so this has to outrank that utility: two across, four when there is
-  really room.
+  (sm:stats-horizontal), so this has to outrank that utility: two across.
 */
 @media (min-width: 640px) {
   .stats.stats-vertical {
@@ -54,10 +53,10 @@
   }
 }
 
-@media (min-width: 1024px) {
-  .stats.stats-vertical {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
+/* The Trainer card puts its stats beside the ring in half a card; even two columns overlap there. */
+.stats.stats-stack {
+  grid-auto-flow: row;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /*

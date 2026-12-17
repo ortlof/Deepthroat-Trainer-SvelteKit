@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { openModal } from '$lib/components/openModal';
 	import { onDestroy, onMount } from 'svelte';
 	import { modals } from 'svelte-modals';
 	import { user } from '$lib/stores/user';
@@ -27,7 +28,7 @@
 	import type { SystemInformation, Analytics } from '$lib/types/models';
 	import { socket } from '$lib/stores/socket';
 
-	let systemInformation: SystemInformation = $state();
+	let systemInformation = $state<SystemInformation>();
 
 	async function getSystemStatus() {
 		try {
@@ -49,8 +50,9 @@
 
 	onDestroy(() => socket.off('analytics', handleSystemData));
 
-	const handleSystemData = (data: Analytics) =>
-		(systemInformation = { ...systemInformation, ...data });
+	const handleSystemData = (data: Analytics) => {
+		if (systemInformation) systemInformation = { ...systemInformation, ...data };
+	};
 
 	async function postRestart() {
 		const response = await fetch('/rest/restart', {
@@ -62,7 +64,7 @@
 	}
 
 	function confirmRestart() {
-		modals.open(ConfirmDialog, {
+		openModal(ConfirmDialog, {
 			title: 'Confirm Restart',
 			message: 'Are you sure you want to restart the device?',
 			labels: {
@@ -86,7 +88,7 @@
 	}
 
 	function confirmReset() {
-		modals.open(ConfirmDialog, {
+		openModal(ConfirmDialog, {
 			title: 'Confirm Factory Reset',
 			message: 'Are you sure you want to reset the device to its factory defaults?',
 			labels: {
@@ -110,7 +112,7 @@
 	}
 
 	function confirmSleep() {
-		modals.open(ConfirmDialog, {
+		openModal(ConfirmDialog, {
 			title: 'Confirm Going to Sleep',
 			message: 'Are you sure you want to put the device into sleep?',
 			labels: {
@@ -163,7 +165,8 @@
 	<div class="w-full overflow-x-auto">
 		{#await getSystemStatus()}
 			<Spinner />
-		{:then nothing}
+		{:then}
+{#if systemInformation}
 			<div
 				class="flex w-full flex-col space-y-1"
 				transition:slide|local={{ duration: 300, easing: cubicOut }}
@@ -357,7 +360,8 @@
 					</div>
 				</div>
 			</div>
-		{/await}
+		{/if}
+{/await}
 	</div>
 
 	<div class="mt-4 flex flex-wrap justify-end gap-2">

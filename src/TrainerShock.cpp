@@ -18,6 +18,11 @@ namespace shock
         {
             _queue = xQueueCreate(8, sizeof(Command));
         }
+        if (_queue == nullptr)
+        {
+            noteReason("queue allocation failed");
+            return;
+        }
 
 #if SOC_RMT_SUPPORTED
         rmt_tx_channel_config_t channelConfig = {};
@@ -66,19 +71,26 @@ namespace shock
 
         if (_task == nullptr)
         {
-            xTaskCreatePinnedToCore(taskEntry, "shock", 3072, this, 4, &_task, 0);
+            if (xTaskCreatePinnedToCore(taskEntry, "shock", 3072, this, 4, &_task, 0) != pdPASS)
+            {
+                _ready = false;
+                noteReason("task creation failed");
+            }
         }
     }
 
     void TrainerShock::applyConfig(const Config &cfg)
     {
-        const bool wasEnabled = _cfg.enabled;
+        portENTER_CRITICAL(&_configLock);
+        const Config previous = _cfg;
         _cfg = cfg;
-        if (wasEnabled && !cfg.enabled && _ready)
+        portEXIT_CRITICAL(&_configLock);
+        if (_ready && previous.enabled &&
+            (!cfg.enabled || cfg.model != previous.model || cfg.id != previous.id ||
+             cfg.channel != previous.channel || cfg.max_intensity < previous.max_intensity ||
+             cfg.max_duration_ms < previous.max_duration_ms))
         {
-            Command stop;
-            stop.cmd = Cmd::Stop;
-            xQueueSend(_queue, &stop, 0);
+            stopAll();
         }
     }
 
@@ -97,7 +109,10 @@ namespace shock
             return 0;
         }
 
-        if (!_cfg.enabled)
+        portENTER_CRITICAL(&_configLock);
+        const Config config = _cfg;
+        portEXIT_CRITICAL(&_configLock);
+        if (!config.enabled)
         {
             why = "shock output is off";
             ++_rejects;
@@ -109,18 +124,18 @@ namespace shock
         {
             intensity = 0;
         }
-        if (intensity > _cfg.max_intensity)
+        if (intensity > config.max_intensity)
         {
-            intensity = _cfg.max_intensity;
+            intensity = config.max_intensity;
         }
 
         if (durationMs < 50)
         {
             durationMs = 50;
         }
-        if (durationMs > _cfg.max_duration_ms)
+        if (durationMs > config.max_duration_ms)
         {
-            durationMs = _cfg.max_duration_ms;
+            durationMs = config.max_duration_ms;
         }
         if (durationMs > kHardMaxDurationMs)
         {
@@ -128,7 +143,7 @@ namespace shock
         }
 
         const uint32_t now = millis();
-        if (_lastAcceptMs != 0 && (now - _lastAcceptMs) < _cfg.min_gap_ms)
+        if (_lastAcceptMs != 0 && (now - _lastAcceptMs) < config.min_gap_ms)
         {
             why = "too soon after the last command";
             ++_rejects;
@@ -192,16 +207,19 @@ namespace shock
                     break;
                 }
 
-                if (current.cmd == Cmd::Stop || !_cfg.enabled)
+                portENTER_CRITICAL(&_configLock);
+                const Config config = _cfg;
+                portEXIT_CRITICAL(&_configLock);
+                if (current.cmd == Cmd::Stop || !config.enabled)
                 {
                     _active = false;
-                    sendTerminator();
+                    sendTerminator(config);
                     break;
                 }
 
                 Symbol frame[kMaxSymbols];
                 const size_t count =
-                    frames::build(_cfg.model, _cfg.id, _cfg.channel, current.cmd, current.intensity,
+                    frames::build(config.model, config.id, config.channel, current.cmd, min(current.intensity, config.max_intensity),
                                   frame, kMaxSymbols);
                 if (count == 0)
                 {
@@ -209,7 +227,7 @@ namespace shock
                     break;
                 }
 
-                const uint32_t end = millis() + current.durationMs;
+                const uint32_t end = millis() + min(current.durationMs, config.max_duration_ms);
                 Command next;
                 bool haveNext = false;
 
@@ -226,7 +244,7 @@ namespace shock
 
                 /* Every command ends with a zero intensity frame, so a finished command and
                  * an interrupted one both leave the receiver silent. */
-                sendTerminator();
+                sendTerminator(config);
 
                 if (haveNext)
                 {
@@ -276,7 +294,7 @@ namespace shock
         return true;
     }
 
-    void TrainerShock::sendTerminator()
+    void TrainerShock::sendTerminator(const Config &config)
     {
         if (!_ready)
         {
@@ -284,7 +302,7 @@ namespace shock
         }
         Symbol frame[kMaxSymbols];
         const size_t count =
-            frames::build(_cfg.model, _cfg.id, _cfg.channel, Cmd::Vibrate, 0, frame, kMaxSymbols);
+            frames::build(config.model, config.id, config.channel, Cmd::Vibrate, 0, frame, kMaxSymbols);
         if (count == 0)
         {
             return;
@@ -308,14 +326,17 @@ namespace shock
 
     String TrainerShock::statusJson()
     {
+        portENTER_CRITICAL(&_configLock);
+        const Config config = _cfg;
+        portEXIT_CRITICAL(&_configLock);
         JsonDocument doc;
-        doc["enabled"] = _cfg.enabled;
-        doc["model"] = modelName(_cfg.model);
-        doc["id"] = _cfg.id;
-        doc["channel"] = _cfg.channel;
-        doc["max_intensity"] = _cfg.max_intensity;
-        doc["max_duration_ms"] = _cfg.max_duration_ms;
-        doc["min_gap_ms"] = _cfg.min_gap_ms;
+        doc["enabled"] = config.enabled;
+        doc["model"] = modelName(config.model);
+        doc["id"] = config.id;
+        doc["channel"] = config.channel;
+        doc["max_intensity"] = config.max_intensity;
+        doc["max_duration_ms"] = config.max_duration_ms;
+        doc["min_gap_ms"] = config.min_gap_ms;
         doc["pin"] = _pin;
         doc["ready"] = _ready;
         doc["active"] = _active;

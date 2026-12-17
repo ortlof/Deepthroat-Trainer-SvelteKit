@@ -88,14 +88,15 @@ static TrainerColours g_colours;
 
 void TrainerDisplay::setColours(const TrainerColours &colours)
 {
-    g_colours = colours;
-    /* Everything on the panel was drawn in the old palette, so none of it is valid any more.
-     * drawStatic() is exactly the reset this needs: it wipes the screen and empties every cache,
-     * so the next render() repaints the lot in the new colours. */
-    if (_gfx != nullptr)
+    /* Settings updates arrive on the network task; render() runs on the display task.
+     * The frame lock keeps the palette swap out of the middle of a compose. */
+    if (!lockFrame())
     {
-        drawStatic();
+        return;
     }
+    g_colours = colours;
+    _valid = false; /* the next render() repaints the whole frame in the new palette */
+    unlockFrame();
 }
 
 /* ------------------------------------------------------------------- panel -- */
@@ -174,14 +175,16 @@ bool TrainerDisplay::begin()
 void TrainerDisplay::setBrightness(uint8_t percent)
 {
     _brightness = (percent > 100) ? 100 : percent;
-    if (!_present)
+    if (!_present || !lockFrame())
     {
         return;
     }
     /* An AMOLED has no backlight to dim: 0x51 scales the emitted brightness. The
      * panel takes 0..255; percent maps onto the top of that range, because a lower
-     * ceiling makes the lowest setting grey instead of off. */
+     * ceiling makes the lowest setting grey instead of off. The frame lock serialises
+     * the QSPI command against a display task flush. */
     _panel->setBrightness((uint8_t)((uint32_t)_brightness * 255u / 100u));
+    unlockFrame();
 }
 
 /* ------------------------------------------------------------------ drawing -- */
@@ -999,31 +1002,48 @@ void TrainerDisplay::drawCalibration(const TrainerScreen &screen)
     }
 }
 
-void TrainerDisplay::panelTest(const char *tag)
+PanelCrop TrainerDisplay::crop(const CropRequest &request)
 {
-    if (!_present)
+    PanelCrop crop;
+    const uint16_t *frame = frameBuffer();
+    const CropPlan plan = planCrop(request, TRAINER_TFT_WIDTH, TRAINER_TFT_HEIGHT, frame != nullptr);
+    if (!plan.ok())
     {
-        Serial.printf("[pt] %s: panel not present\n", tag);
-        return;
+        crop.status = plan.status;
+        crop.error = plan.error;
+        return crop;
     }
-    Serial.printf("[pt] %s: red\n", tag);
-    _gfx->fillScreen(0xF800);
-    delay(1200);
-    Serial.printf("[pt] %s: bars\n", tag);
-    _gfx->fillScreen(0x0000);
-    const uint16_t bars[6] = {0xF800, 0x07E0, 0x001F, 0xFFFF, 0x07FF, 0xFD20};
-    for (int i = 0; i < 6; i++)
+
+    const size_t bytes = (size_t)plan.w * (size_t)plan.h * 2u;
+    uint8_t *copy = (uint8_t *)malloc(bytes);
+    if (copy == nullptr)
     {
-        _gfx->fillRect(0, i * 40, 466, 40, bars[i]);
+        crop.error = "no room for the crop";
+        return crop;
     }
-    _gfx->drawRect(0, 0, 466, 466, 0xFFFF);
-    _gfx->setTextColor(0xFFFF);
-    _gfx->setTextSize(5);
-    _gfx->setCursor(150, 220);
-    _gfx->print(tag);
-    delay(2000);
-    _valid = false;
-    Serial.printf("[pt] %s: done\n", tag);
+
+    /* Hold the compose lock for the copy: read without it, a crop lands between the
+     * canvas clear and its redraw and returns a half erased frame. */
+    if (!lockFrame())
+    {
+        free(copy);
+        crop.error = "display busy";
+        return crop;
+    }
+    for (int row = 0; row < plan.h; ++row)
+    {
+        memcpy(copy + (size_t)row * (size_t)plan.w * 2u,
+               frame + (size_t)(plan.y + row) * (size_t)TRAINER_TFT_WIDTH + (size_t)plan.x,
+               (size_t)plan.w * 2u);
+    }
+    unlockFrame();
+
+    crop.pixels = copy;
+    crop.x = plan.x;
+    crop.y = plan.y;
+    crop.width = plan.w;
+    crop.height = plan.h;
+    return crop;
 }
 
 bool TrainerDisplay::lockFrame(uint32_t waitMs)

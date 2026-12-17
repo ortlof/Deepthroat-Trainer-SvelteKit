@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { modals } from 'svelte-modals';
 	import { fly } from 'svelte/transition';
 	import { slide } from 'svelte/transition';
@@ -33,7 +34,7 @@
 
 	// Make passed object reactive to prevent Svelte warning 'binding_property_non_reactive'
 	// https://github.com/sveltejs/svelte/issues/12320
-	let networkEditable = $state(_networkEditable);
+	let networkEditable = $state(untrack(() => _networkEditable));
 
 	// Create helper variable to achieve reactivity
 	let staticIPConfig = $state(networkEditable.static_ip_config);

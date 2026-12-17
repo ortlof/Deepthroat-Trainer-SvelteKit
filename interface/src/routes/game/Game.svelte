@@ -1,113 +1,32 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
-	import { user } from '$lib/stores/user';
 	import { notifications } from '$lib/components/toasts/notifications';
+	import {
+		trainer,
+		authHeaders as authHeader,
+		type TrainerCommand,
+		type TrainerSettings
+	} from '$lib/trainer/client.svelte';
+	import { ShockMonitor } from '$lib/shock.svelte';
 	import SettingsCard from '$lib/components/SettingsCard.svelte';
 	import Ladder from '~icons/tabler/list-numbers';
 	import Sliders from '~icons/tabler/adjustments-horizontal';
 	import Sparkles from '~icons/tabler/sparkles';
 	import Bolt from '~icons/tabler/bolt';
 
-	interface TrainerSettings {
-		max_depth_mm: number;
-		level_count: number;
-		hold_seconds: number;
-		auto_advance: boolean;
-		level_count_down: boolean;
-		play_mode: number;
-		reps_target: number;
-		break_seconds: number;
-		break_depth_mm: number;
-		praise: string;
-		session_stop_s: number;
-		shock_enabled: boolean;
-		shock_model: number;
-		shock_id: number;
-		shock_channel: number;
-		shock_max_intensity: number;
-		shock_max_duration_ms: number;
-		shock_min_gap_ms: number;
-		[key: string]: number | boolean | string;
+	const settings = trainer.settings;
+	const trainerState = trainer.state;
+
+	function command(patch: Partial<TrainerCommand>) {
+		return trainer.command(patch);
 	}
 
-	/* What /rest/shock answers: the state of the 433 MHz output, with the model as a name. */
-	interface ShockStatus {
-		enabled: boolean;
-		model: string;
-		id: number;
-		channel: number;
-		max_intensity: number;
-		max_duration_ms: number;
-		min_gap_ms: number;
-		pin: number;
-		ready: boolean;
-		active: boolean;
-		frames: number;
-		rejects: number;
-		last_reason: string;
+	function saveSettings(patch: Partial<TrainerSettings>) {
+		return trainer.saveSettings(patch);
 	}
 
-	interface TrainerState {
-		goal_level: number;
-		depth_mm: number;
-		level: number;
-		level_name: string;
-		in_zone: boolean;
-		session_active: boolean;
-		rep_count: number;
-		reps_left: number;
-		notice: string;
-	}
-
-	let settings: TrainerSettings = $state({
-		max_depth_mm: 145,
-		level_count: 5,
-		hold_seconds: 3,
-		auto_advance: false,
-		level_count_down: false,
-		play_mode: 0,
-		reps_target: 5,
-		break_seconds: 0,
-		break_depth_mm: 8,
-		praise: 'GOOD THING',
-		session_stop_s: 8,
-		shock_enabled: false,
-		shock_model: 1,
-		shock_id: 1,
-		shock_channel: 0,
-		shock_max_intensity: 30,
-		shock_max_duration_ms: 2000,
-		shock_min_gap_ms: 500
-	});
-
-	let shock: ShockStatus = $state({
-		enabled: false,
-		model: 'petrainer',
-		id: 1,
-		channel: 0,
-		max_intensity: 30,
-		max_duration_ms: 2000,
-		min_gap_ms: 500,
-		pin: 2,
-		ready: false,
-		active: false,
-		frames: 0,
-		rejects: 0,
-		last_reason: ''
-	});
-
-	let state: TrainerState = $state({
-		goal_level: 0,
-		depth_mm: 0,
-		level: 0,
-		level_name: 'Warm up',
-		in_zone: false,
-		session_active: false,
-		rep_count: 0,
-		reps_left: 0,
-		notice: ''
-	});
+	const shockMonitor = new ShockMonitor();
+	const shock = shockMonitor.state;
 
 	const MAX_LEVELS = 10;
 	const PRAISE_PICKS = ['GOOD GIRL', 'GOOD BOY', 'GOOD THING'];
@@ -134,7 +53,6 @@
 	function levelValue(level: number, which: 'mm' | 'max_mm'): number {
 		return Number(settings[`level${level}_${which}`] ?? 0);
 	}
-
 
 	/* The band rail: 0 to 240 mm across, so both thumbs share one scale. */
 	/* ------------------------------------------------------------ ladder builder ---
@@ -231,7 +149,12 @@
 	 * out or collapsing to nothing. Called on every pointer move so the rail follows the
 	 * finger, and again when the thumb is let go, which is the call that writes to the
 	 * device. */
-	function setBand(level: number, which: 'low' | 'high', value: number, element?: HTMLInputElement) {
+	function setBand(
+		level: number,
+		which: 'low' | 'high',
+		value: number,
+		element?: HTMLInputElement
+	) {
 		let low = levelValue(level, 'mm');
 		let high = levelValue(level, 'max_mm');
 		if (which === 'low') {
@@ -250,7 +173,12 @@
 		}
 	}
 
-	function saveBand(level: number, which: 'low' | 'high', value: number, element?: HTMLInputElement) {
+	function saveBand(
+		level: number,
+		which: 'low' | 'high',
+		value: number,
+		element?: HTMLInputElement
+	) {
 		setBand(level, which, value, element);
 		saveSettings({
 			[`level${level}_mm`]: levelValue(level, 'mm'),
@@ -275,77 +203,6 @@
 		return Math.max(2, barX(high) - barX(low));
 	}
 
-	function authHeader() {
-		return {
-			Authorization: page.data.features.security ? 'Bearer ' + $user.bearer_token : 'Basic',
-			'Content-Type': 'application/json'
-		};
-	}
-
-	async function loadSettings() {
-		try {
-			const response = await fetch('/rest/trainerSettings', { method: 'GET', headers: authHeader() });
-			if (response.ok) settings = { ...settings, ...(await response.json()) };
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
-	async function loadState() {
-		try {
-			const response = await fetch('/rest/trainerState', { method: 'GET', headers: authHeader() });
-			if (response.ok) state = await response.json();
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
-	/* One writer at a time. Two controls moved in the same second used to race: every reply
-	 * carries the whole settings object, so the slower answer put the older value of the
-	 * other field back. Patches wait in line instead, and a caller can await the drain. */
-	let pending: Record<string, number | boolean | string> = {};
-	let drain: Promise<void> | null = null;
-
-	function saveSettings(patch: Partial<TrainerSettings>) {
-		Object.assign(pending, patch);
-		if (!drain) drain = flushSettings().finally(() => (drain = null));
-		return drain;
-	}
-
-	async function flushSettings(): Promise<void> {
-		while (Object.keys(pending).length > 0) {
-			const patch = pending;
-			pending = {};
-			try {
-				const response = await fetch('/rest/trainerSettings', {
-					method: 'POST',
-					headers: authHeader(),
-					body: JSON.stringify(patch)
-				});
-				if (response.ok) {
-					settings = { ...settings, ...(await response.json()) };
-				} else {
-					notifications.error('Setting rejected (' + response.status + ')', 3000);
-				}
-			} catch (error) {
-				console.error('Error:', error);
-			}
-		}
-	}
-
-	async function command(patch: Record<string, unknown>) {
-		try {
-			const response = await fetch('/rest/trainerState', {
-				method: 'POST',
-				headers: authHeader(),
-				body: JSON.stringify(patch)
-			});
-			if (response.ok) state = await response.json();
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
 	/* ------------------------------------------------------------ shock output ---
 	 * The 433 MHz transmitter on the header. Off unless it is switched on here: the
 	 * firmware refuses every command while shock_enabled is false, and every command
@@ -359,13 +216,8 @@
 	let now = $state(Date.now());
 	const testArmed = $derived(now < testArmedUntil);
 
-	async function loadShock() {
-		try {
-			const response = await fetch('/rest/shock', { method: 'GET', headers: authHeader() });
-			if (response.ok) shock = await response.json();
-		} catch (error) {
-			console.error('Error:', error);
-		}
+	function loadShock() {
+		return shockMonitor.load();
 	}
 
 	/* One shocker setting, written to the device and read back from /rest/shock. */
@@ -374,46 +226,22 @@
 		saveSettings(patch as Partial<TrainerSettings>).then(loadShock);
 	}
 
-	/* The panic control: switch the output off first, then empty the queue. Never the
-	 * other way round - a queued command could otherwise go out after the switch. It goes
-	 * straight to the device instead of waiting behind a slider in the writer queue, and
-	 * any queued write of its own is overwritten with the same "off". */
-	async function postOff() {
-		try {
-			await fetch('/rest/trainerSettings', {
-				method: 'POST',
-				headers: authHeader(),
-				body: JSON.stringify({ shock_enabled: false })
-			});
-		} catch (error) {
-			console.error('Error:', error);
-		}
-	}
-
 	async function disableAllShocks() {
-		pending.shock_enabled = false;
 		settings.shock_enabled = false;
-		await postOff();
-		await loadShock();
-		if (shock.enabled) await postOff(); /* the device did not take it the first time */
-		try {
-			await fetch('/rest/shock/stop', { method: 'POST', headers: authHeader() });
-			notifications.success('All shocks are off, the queue is empty', 3000);
-		} catch (error) {
-			console.error('Error:', error);
-			notifications.error('The stop did not get through', 3000);
-		}
-		loadShock();
+		saveSettings({ shock_enabled: false });
+		await shockMonitor.stop();
 	}
 
 	/* A test shot at the cap or 30 %, whichever is lower, for 300 ms. */
 	async function testFire() {
-		if (!testArmed) {
-			testArmedUntil = Date.now() + ARM_MS;
-			now = Date.now();
+		const clickedAt = Date.now();
+		if (!(clickedAt < testArmedUntil)) {
+			testArmedUntil = clickedAt + ARM_MS;
+			now = clickedAt;
 			return;
 		}
 		testArmedUntil = 0;
+		now = clickedAt;
 		try {
 			const response = await fetch('/rest/shock/fire', {
 				method: 'POST',
@@ -434,15 +262,16 @@
 	}
 
 	onMount(() => {
-		loadSettings();
-		loadState();
+		trainer.loadSettings();
+		trainer.loadState();
 		loadShock();
+		const unsubscribe = trainer.subscribe();
 		const timer = setInterval(() => {
-			loadState();
 			now = Date.now();
 		}, 1000);
 		const shockTimer = setInterval(loadShock, 2000);
 		return () => {
+			unsubscribe();
 			clearInterval(timer);
 			clearInterval(shockTimer);
 		};
@@ -464,8 +293,8 @@
 		<button class="btn btn-error btn-lg" onclick={disableAllShocks}>DISABLE ALL SHOCKS</button>
 		<div class="label">
 			{#if shock.enabled}
-				Armed: {shock.model}, at most {shock.max_intensity} % for {shock.max_duration_ms} ms, one
-				command every {shock.min_gap_ms} ms.
+				Armed: {shock.model}, at most {shock.max_intensity} % for {shock.max_duration_ms} ms, one command
+				every {shock.min_gap_ms} ms.
 			{:else}
 				Off. Nothing is transmitted.
 			{/if}
@@ -507,7 +336,8 @@
 				{/each}
 			</select>
 			<div class="label">
-				The receiver family cannot be heard over the air, so this must match the shocker in the room.
+				The receiver family cannot be heard over the air, so this must match the shocker in the
+				room.
 			</div>
 		</div>
 
@@ -542,7 +372,9 @@
 		</div>
 
 		<div class="fieldset">
-			<label class="label" for="shockintensity">Highest intensity ({settings.shock_max_intensity} %)</label>
+			<label class="label" for="shockintensity"
+				>Highest intensity ({settings.shock_max_intensity} %)</label
+			>
 			<input
 				id="shockintensity"
 				type="range"
@@ -554,12 +386,15 @@
 				onchange={() => setShock({ shock_max_intensity: Number(settings.shock_max_intensity) })}
 			/>
 			<div class="label">
-				The firmware clamps every request to this, so a game mode cannot go past the number set here.
+				The firmware clamps every request to this, so a game mode cannot go past the number set
+				here.
 			</div>
 		</div>
 
 		<div class="fieldset">
-			<label class="label" for="shockduration">Longest command ({settings.shock_max_duration_ms} ms)</label>
+			<label class="label" for="shockduration"
+				>Longest command ({settings.shock_max_duration_ms} ms)</label
+			>
 			<input
 				id="shockduration"
 				type="range"
@@ -571,13 +406,15 @@
 				onchange={() => setShock({ shock_max_duration_ms: Number(settings.shock_max_duration_ms) })}
 			/>
 			<div class="label">
-				Longer requests are shortened to this. Every command ends with a zero-intensity terminator, so
-				one lost packet cannot hold a shock on.
+				Longer requests are shortened to this. Every command ends with a zero-intensity terminator,
+				so one lost packet cannot hold a shock on.
 			</div>
 		</div>
 
 		<div class="fieldset">
-			<label class="label" for="shockgap">Shortest pause between commands ({settings.shock_min_gap_ms} ms)</label>
+			<label class="label" for="shockgap"
+				>Shortest pause between commands ({settings.shock_min_gap_ms} ms)</label
+			>
 			<input
 				id="shockgap"
 				type="range"
@@ -631,18 +468,25 @@
 			onchange={(event) => setLevelCount(Number(event.currentTarget.value))}
 		/>
 		<div class="label">
-			One to ten levels. Levels beyond this are kept but not used, so shrinking the game and
-			growing it again does not lose the numbers.
+			One to ten levels. Levels beyond this are kept but not used, so shrinking the game and growing
+			it again does not lose the numbers.
 		</div>
 	</div>
 
 	<!-- The ladder: every level's band on the measuring range, which is the same range the
 	     ring shows. A glance here says whether the game is set up sanely. -->
 	<div class="rounded-box bg-base-100 mt-2 p-3">
-		<svg viewBox="0 0 {600} {26 + levelsInUse().length * 24}" class="w-full">
+		<svg viewBox="0 0 620 {26 + levelsInUse().length * 24}" class="w-full">
 			<line x1="40" y1="14" x2="580" y2="14" stroke="currentColor" stroke-opacity="0.3" />
 			{#each [0, 0.25, 0.5, 0.75, 1] as f}
-				<line x1={40 + f * 540} y1="10" x2={40 + f * 540} y2="18" stroke="currentColor" stroke-opacity="0.3" />
+				<line
+					x1={40 + f * 540}
+					y1="10"
+					x2={40 + f * 540}
+					y2="18"
+					stroke="currentColor"
+					stroke-opacity="0.3"
+				/>
 				<text
 					x={40 + f * 540}
 					y="8"
@@ -662,20 +506,23 @@
 					height="14"
 					rx="4"
 					fill={COLOURS[(level - 1) % COLOURS.length]}
-					opacity={state.goal_level === level ? 1 : 0.5}
+					opacity={trainerState.goal_level === level ? 1 : 0.5}
 				/>
 				<text
 					x={barX(levelValue(level, 'max_mm')) + 6}
 					y={33 + (level - 1) * 24}
 					class="fill-current"
-					style="font-size:10px;opacity:0.8">
+					style="font-size:10px;opacity:0.8"
+				>
 					{levelValue(level, 'mm').toFixed(0)}-{levelValue(level, 'max_mm').toFixed(0)}
 				</text>
 			{/each}
 		</svg>
 		<div class="label">
 			Millimetres of depth, the same scale as the ring. The bright bar is the level the trainer is
-			holding now ({state.goal_level === 0 ? 'none: free play' : 'level ' + state.goal_level}).
+			holding now ({trainerState.goal_level === 0
+				? 'none: free play'
+				: 'level ' + trainerState.goal_level}).
 		</div>
 	</div>
 
@@ -683,16 +530,20 @@
 		{#each levelsInUse() as level (level)}
 			<button
 				class="btn btn-sm"
-				class:btn-primary={state.goal_level === level}
+				class:btn-primary={trainerState.goal_level === level}
 				onclick={() => command({ goal_level: level })}>Hold level {level}</button
 			>
 		{/each}
-		<button class="btn btn-sm" class:btn-primary={state.goal_level === 0} onclick={() => command({ goal_level: 0 })}
-			>Free play</button
+		<button
+			class="btn btn-sm"
+			class:btn-primary={trainerState.goal_level === 0}
+			onclick={() => command({ goal_level: 0 })}>Free play</button
 		>
 	</div>
 	<div class="label">
-		Depth {state.depth_mm.toFixed(0)} mm, at {state.level_name}. In band: {state.in_zone ? 'yes' : 'no'}.
+		Depth {trainerState.depth_mm.toFixed(0)} mm, at {trainerState.level_name}. In band: {trainerState.in_zone
+			? 'yes'
+			: 'no'}.
 	</div>
 </SettingsCard>
 
@@ -705,8 +556,8 @@
 	{/snippet}
 
 	<div class="label">
-		Bands of one width, laid end to end from a starting depth, across the travel the
-		calibration measured. This is the same layout the panel's guide leaves behind.
+		Bands of one width, laid end to end from a starting depth, across the travel the calibration
+		measured. This is the same layout the panel's guide leaves behind.
 	</div>
 
 	<div class="grid grid-cols-1 gap-x-8 gap-y-2 md:grid-cols-2">
@@ -720,7 +571,10 @@
 				max="60"
 				step="1"
 				value={ladderWidth()}
-				onchange={(event) => saveSettings({ ladder_width: Number(event.currentTarget.value) } as Partial<TrainerSettings>)}
+				onchange={(event) =>
+					saveSettings({
+						ladder_width: Number(event.currentTarget.value)
+					} as Partial<TrainerSettings>)}
 			/>
 		</div>
 		<div class="fieldset">
@@ -735,7 +589,8 @@
 				max="10"
 				step="1"
 				value={ladderBands()}
-				onchange={(event) => buildLadder(ladderBase(), ladderWidth(), Number(event.currentTarget.value))}
+				onchange={(event) =>
+					buildLadder(ladderBase(), ladderWidth(), Number(event.currentTarget.value))}
 			/>
 		</div>
 		<div class="fieldset">
@@ -748,7 +603,10 @@
 				max="60"
 				step="5"
 				value={ladderBase()}
-				onchange={(event) => saveSettings({ ladder_base: Number(event.currentTarget.value) } as Partial<TrainerSettings>)}
+				onchange={(event) =>
+					saveSettings({
+						ladder_base: Number(event.currentTarget.value)
+					} as Partial<TrainerSettings>)}
 			/>
 		</div>
 	</div>
@@ -793,14 +651,18 @@
 			{@const high = levelValue(level, 'max_mm')}
 			<div class="fieldset">
 				<label class="label" for="band{level}">
-					<span class="badge badge-sm" style="background:{COLOURS[(level - 1) % COLOURS.length]}"></span>
+					<span class="badge badge-sm" style="background:{COLOURS[(level - 1) % COLOURS.length]}"
+					></span>
 					Level {level}: {low.toFixed(0)} to {high.toFixed(0)} mm
 					<span class="opacity-60">({(high - low).toFixed(0)} mm wide)</span>
 				</label>
 				<!-- One rail, two thumbs: the level's band, dragged by either end. -->
 				<div class="range-dual">
 					<div class="range-dual-track">
-						<div class="range-dual-fill" style="left:{bandPct(low)}%; right:{100 - bandPct(high)}%"></div>
+						<div
+							class="range-dual-fill"
+							style="left:{bandPct(low)}%; right:{100 - bandPct(high)}%"
+						></div>
 					</div>
 					<input
 						id="band{level}"
@@ -811,8 +673,10 @@
 						step="5"
 						aria-label="Level {level} starts at"
 						value={low}
-						oninput={(event) => setBand(level, 'low', Number(event.currentTarget.value), event.currentTarget)}
-						onchange={(event) => saveBand(level, 'low', Number(event.currentTarget.value), event.currentTarget)}
+						oninput={(event) =>
+							setBand(level, 'low', Number(event.currentTarget.value), event.currentTarget)}
+						onchange={(event) =>
+							saveBand(level, 'low', Number(event.currentTarget.value), event.currentTarget)}
 					/>
 					<input
 						class="range-dual-input"
@@ -822,8 +686,10 @@
 						step="5"
 						aria-label="Level {level} counts up to"
 						value={high}
-						oninput={(event) => setBand(level, 'high', Number(event.currentTarget.value), event.currentTarget)}
-						onchange={(event) => saveBand(level, 'high', Number(event.currentTarget.value), event.currentTarget)}
+						oninput={(event) =>
+							setBand(level, 'high', Number(event.currentTarget.value), event.currentTarget)}
+						onchange={(event) =>
+							saveBand(level, 'high', Number(event.currentTarget.value), event.currentTarget)}
 					/>
 				</div>
 				<div class="label">
@@ -857,7 +723,8 @@
 				<option value={1}>Count reps</option>
 			</select>
 			<div class="label">
-				Reps: hold the goal for the hold time, then come fully back to 0. Each return counts one rep.
+				Reps: hold the goal for the hold time, then come fully back to 0. Each return counts one
+				rep.
 			</div>
 		</div>
 
@@ -867,7 +734,8 @@
 				id="order"
 				class="select select-bordered"
 				value={settings.level_count_down ? 1 : 0}
-				onchange={(event) => saveSettings({ level_count_down: Number(event.currentTarget.value) === 1 })}
+				onchange={(event) =>
+					saveSettings({ level_count_down: Number(event.currentTarget.value) === 1 })}
 			>
 				<option value={0}>Climb: level 1 up to level {levelsInUse().length}</option>
 				<option value={1}>Count down: level {levelsInUse().length} back to level 1</option>
@@ -907,12 +775,17 @@
 				bind:value={settings.hold_seconds}
 				onchange={() => saveSettings({ hold_seconds: Number(settings.hold_seconds) })}
 			/>
-			<div class="label">How long the goal must be held before it counts. In rep mode the same time applies to every rep.</div>
+			<div class="label">
+				How long the goal must be held before it counts. In rep mode the same time applies to every
+				rep.
+			</div>
 		</div>
 
 		<div class="fieldset">
 			<label class="label" for="repstarget">
-				Reps in a set ({settings.reps_target === 0 ? 'count up' : settings.reps_target + ', counting down'})
+				Reps in a set ({settings.reps_target === 0
+					? 'count up'
+					: settings.reps_target + ' to finish'})
 			</label>
 			<input
 				id="repstarget"
@@ -926,13 +799,17 @@
 			/>
 			<div class="label">
 				0 counts up without a target. A number counts down from it, and a set ends when it is done.
-				{state.session_active ? ' Running: ' + state.rep_count + ' done, ' + state.reps_left + ' to go.' : ''}
+				{trainerState.session_active
+					? ' Running: ' + trainerState.rep_count + ' done, ' + trainerState.reps_left + ' to go.'
+					: ''}
 			</div>
 		</div>
 
 		<div class="fieldset">
 			<label class="label" for="breakseconds">
-				Rest between reps ({settings.break_seconds === 0 ? 'off' : settings.break_seconds + ' s, counting down'})
+				Rest between reps ({settings.break_seconds === 0
+					? 'off'
+					: settings.break_seconds + ' s, counting down'})
 			</label>
 			<input
 				id="breakseconds"
@@ -945,9 +822,9 @@
 				onchange={() => saveSettings({ break_seconds: Number(settings.break_seconds) })}
 			/>
 			<div class="label">
-				The rest counts down on the panel where the depth number sits, and the depth drops to the line
-				below it for the duration. If the rest runs out with nothing moving, the set finishes by itself.
-				0 turns the break off.
+				The rest counts down on the panel where the depth number sits, and the depth drops to the
+				line below it for the duration. The countdown running out only stops the clock; the reps
+				decide when the set is over. 0 turns the break off.
 			</div>
 		</div>
 
@@ -966,14 +843,16 @@
 				onchange={() => saveSettings({ break_depth_mm: Number(settings.break_depth_mm) })}
 			/>
 			<div class="label">
-				A rest begins when the depth comes back to this or shallower, so a break does not have to be a
-				full return - useful when the cage does not have the room for one. The next rep can start from
-				anywhere past it.
+				A rest begins when the depth comes back to this or shallower, so a break does not have to be
+				a full return - useful when the cage does not have the room for one. The next rep can start
+				from anywhere past it.
 			</div>
 		</div>
 
 		<div class="fieldset">
-			<label class="label" for="stop">End a run after ({Number(settings.session_stop_s).toFixed(0)} s without a reading)</label>
+			<label class="label" for="stop"
+				>End a run after ({Number(settings.session_stop_s).toFixed(0)} s without a reading)</label
+			>
 			<input
 				id="stop"
 				type="range"
@@ -984,9 +863,7 @@
 				bind:value={settings.session_stop_s}
 				onchange={() => saveSettings({ session_stop_s: Number(settings.session_stop_s) })}
 			/>
-			<div class="label">
-				No usable distance for this long ends the run and stores its totals.
-			</div>
+			<div class="label">No usable distance for this long ends the run and stores its totals.</div>
 		</div>
 
 		<div class="fieldset">
@@ -1018,15 +895,24 @@
 	</div>
 
 	<div class="mt-2 flex flex-wrap gap-2">
-		<button class="btn btn-sm btn-primary inline-flex items-center" onclick={() => command({ session_start: true })}>
+		<button
+			class="btn btn-sm btn-primary inline-flex items-center"
+			onclick={() => command({ session_start: true })}
+		>
 			<Sparkles class="mr-2 h-4 w-4" /><span>Start a run</span>
 		</button>
-		<button class="btn btn-sm inline-flex items-center" onclick={() => command({ session_stop: true })}>
+		<button
+			class="btn btn-sm inline-flex items-center"
+			onclick={() => command({ session_stop: true })}
+		>
 			<span>Stop it</span>
 		</button>
-		<button class="btn btn-sm" onclick={() => command({ fx: 2, fx_count: 10, fx_text: settings.praise })}>
+		<button
+			class="btn btn-sm"
+			onclick={() => command({ fx: 2, fx_count: 10, fx_text: settings.praise })}
+		>
 			Preview the praise
 		</button>
 	</div>
-	<div class="label">{state.notice ? state.notice : 'The trainer reports here.'}</div>
+	<div class="label">{trainerState.notice ? trainerState.notice : 'The trainer reports here.'}</div>
 </SettingsCard>

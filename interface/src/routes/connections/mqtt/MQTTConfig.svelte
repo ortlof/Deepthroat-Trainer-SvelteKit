@@ -10,7 +10,7 @@
 	import Info from '~icons/tabler/info-circle';
 	import type { BrokerSettings } from '$lib/types/models';
 
-	let brokerSettings: BrokerSettings = $state();
+	let brokerSettings = $state<BrokerSettings>();
 
 	let formField: any = $state();
 
@@ -60,6 +60,7 @@
 	}
 
 	function handleSubmitBroker() {
+		if (!brokerSettings) return;
 		let valid = true;
 
 		// Validate unique ID
@@ -100,10 +101,10 @@
 		}
 	}
 
-	function preventDefault(fn) {
-		return function (event) {
+	function preventDefault(fn: (event: Event) => void) {
+		return function (event: Event) {
 			event.preventDefault();
-			fn.call(this, event);
+			fn(event);
 		};
 	}
 </script>
@@ -118,7 +119,8 @@
 	<div class="w-full">
 		{#await getBrokerSettings()}
 			<Spinner />
-		{:then nothing}
+		{:then}
+{#if brokerSettings}
 			<form
 				class="fieldset"
 				onsubmit={preventDefault(handleSubmitBroker)}
@@ -216,6 +218,7 @@
 					<button class="btn btn-primary" type="submit">Apply Settings</button>
 				</div>
 			</form>
-		{/await}
+		{/if}
+{/await}
 	</div>
 </SettingsCard>
